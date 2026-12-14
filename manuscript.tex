@@ -1,0 +1,612 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,microtype,xcolor,booktabs,graphicx,enumitem,array}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal,
+  pdftitle={Learning from mixtures of real data and earlier estimates},
+  pdfauthor={Anonymous}]{hyperref}
+\definecolor{teal}{HTML}{00695F}
+\newtheoremstyle{main}{8pt}{6pt}{\itshape}{}{\bfseries}{.}{.5em}{}
+\theoremstyle{main}
+\newtheorem{thm}{Theorem}\newtheorem{lem}[thm]{Lemma}
+\newtheorem{cor}[thm]{Corollary}\newtheorem{prop}[thm]{Proposition}
+\theoremstyle{remark}\newtheorem{rem}[thm]{Remark}
+\newcommand{\E}{\mathbb E}\newcommand{\Prb}{\mathbb P}
+\newcommand{\tv}{\mathrm{TV}}\newcommand{\sq}{\mathrm{sq}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\goal}[1]{\par\noindent\textit{Goal of this section.} #1\par\smallskip}
+\setlength\parskip{3pt}
+\setlength\emergencystretch{2em}
+\allowdisplaybreaks[1]
+\raggedbottom
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Learning from mixtures of real data\\[2pt] and earlier estimates\par}
+\vspace{3mm}
+{\large Which accuracy guarantees are possible when each generation\\ trains on data partly produced by earlier models?\par}
+\vspace{4mm}
+Anonymous\\[1mm]
+{\small Research manuscript, 14 December 2026}
+\\[0.5mm]{\small Version 0.1.0-candidate\quad\textbar\quad\url{https://doi.org/10.5281/zenodo.25213559}}
+\end{center}
+
+\begin{quote}\small
+\textbf{Status.} This is AI-assisted research. The proofs and computations were checked internally, including by an independent adversarial audit and by separate code, but the work has not been peer reviewed and none of it is formalised in a proof assistant. Constants are explicit but large; they are artefacts of the proofs, not predictions. Text is released under CC0-1.0 and code under the MIT licence.
+\end{quote}
+
+\begin{abstract}
+\noindent Models are increasingly trained on data that contain outputs of earlier models. We study the simplest exact version of this problem: a learner estimates an unknown categorical distribution in generations, publishes an estimate after each batch, and later batches mix fresh draws from the true distribution with synthetic draws from earlier published estimates in known proportions. Kanabar and Gastpar showed that occasionally publishing a point mass instead of the estimate (a \emph{mask}) makes later synthetic draws recognisable and raises the information in the next batch, and they asked whether the remaining gap between an expected reciprocal and a reciprocal expectation could be closed. We characterise, up to explicit universal factors, every sequence of worst-case risks that a single policy can meet at all generations simultaneously, for squared Euclidean loss and total variation. When synthetic draws come from the latest estimate, a scalar inequality at each time, in which each batch's extra information is capped at the precision being sought, is necessary and sufficient (Theorem~\ref{latest}); a least-load schedule that spreads masks evenly over runs attains it. For arbitrary known mixtures of earlier estimates, every policy can be converted into a random mask schedule with comparable risks, and conversely (Theorem~\ref{general}). Consequences include the faster rate in an example of Kanabar and Gastpar being attainable at every generation, a criterion for consistency when synthetic draws come uniformly from all earlier estimates, an iterated-logarithm limit for a balanced mixture used in earlier work, and the fact that there every consistent rule has running average error that returns infinitely often to its maximum. A rule of thumb (Proposition~\ref{rule}) translates the results into effective sample sizes: without provenance labels a batch with $f$ fresh draws among $n$ is worth about $f^2/n$ observations, with labels about $f$, and designed masks add little unless each generation is worth less than one observation. The results assume known mixing proportions and a fixed categorical source; they are not empirical predictions about neural models.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Introduction}\label{sec:intro}
+
+\subsection{The problem and who meets it}
+Large text and image corpora are collected from the web, and the web increasingly contains material produced by earlier generative models. A model trained on such a corpus is fitted to a mixture: some examples come from the real process of interest, others from earlier models. If the earlier models were themselves fitted to mixtures, errors can propagate from generation to generation. Empirical and theoretical studies of this ``model collapse'' include Shumailov et al.\ \cite{shumailov}, Alemohammad et al.\ \cite{mad}, Bertrand et al.\ \cite{bertrand}, Dohmatob et al.\ \cite{dohmatob} and Gerstgrasser et al.\ \cite{gerstgrasser}. A recurring practical conclusion is that keeping (``accumulating'') real data rather than replacing it, and being able to tell real from synthetic data, both help.
+
+Practitioners who curate training data face three concrete questions. How much fresh data per generation is needed to keep the error below a target? How much is a provenance label (a watermark or detector that flags synthetic examples) worth? Does it matter which earlier models the synthetic data come from? This paper answers these questions exactly, up to explicit constant factors, in the simplest model in which they can be posed precisely: estimating an unknown distribution on $k$ categories.
+
+The model is that of Kanabar and Gastpar \cite{kg1,kg2}. A learner observes batches of draws. Batch $0$ is purely real. Each later draw is real with a known probability and otherwise is drawn from an earlier published estimate. After each batch the learner publishes a new estimate. The performance measure is worst-case risk: the expected loss of the published estimate under the least favourable true distribution.
+
+\subsection{The results in words}
+Kanabar and Gastpar \cite{kg2} introduced \emph{masking}: occasionally the learner publishes a point mass (an estimate putting all probability on one category) instead of its estimate. The masked release has large error, but synthetic draws in the next batch then all equal that category, so the real draws are easier to identify and the next batch carries more information. Their upper bound involves the \emph{expected reciprocal} of the accumulated information, while lower bounds involve the reciprocal of its expectation. They conjectured that a more careful lower bound could close this gap.
+
+Our main findings are as follows.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{What a guarantee at every generation requires.} Asking for small risk at every generation is different from asking for small risk at one final generation. We characterise all sequences of risk targets $r_0,r_1,\ldots$ that one policy can meet simultaneously. With synthetic draws from the latest release, the condition is a single inequality per time: the baseline information plus the extra information from masks, where each batch's extra contribution is capped at the precision being sought, must be at least a fixed fraction of that precision.
+\item \textbf{How to meet it.} Masks should be spread over runs, not tossed independently. A \emph{least-load} schedule gives the next mask to the runs that have so far benefited least. Then the information is nearly the same on every run, and the expected reciprocal equals the reciprocal of the expectation up to a constant.
+\item \textbf{The lower bound retains the distribution of information.} For any policy, whatever releases it makes, we extract a random mask schedule whose expected reciprocal information bounds the policy's risk from below. This answers the question of Kanabar and Gastpar in both directions: for a fixed mask schedule the expected reciprocal is the true order of the risk (so the Jensen gap is real), while a well-designed schedule removes the gap.
+\item \textbf{Which earlier releases feed the mixture matters.} At the same supply of fresh data, synthetic draws from the latest release allow faster rates than draws spread uniformly over all earlier releases. In an example of Kanabar and Gastpar the best simultaneous exponents are $3/4$ and $5/8$ respectively.
+\item \textbf{A balanced historical mixture is very slow, and runs misbehave.} When each draw comes with equal probability from the true law and from every earlier release, consistency is possible only on iterated-logarithm scales, and every rule that is consistent in probability has, on a fair binary source, a running average error whose set of limit points is almost surely the whole interval $[0,1/2]$.
+\item \textbf{A rule of thumb.} Without provenance labels a batch of $n$ draws of which $f$ are fresh is worth about $f^2/n$ real observations; with labels it is worth about $f$. Designed masks raise the unlabelled figure appreciably only when each generation is worth less than about one observation, and do not help at all, for polynomial targets, when synthetic draws come uniformly from all earlier releases.
+\end{enumerate}
+
+\subsection{The idea in one paragraph}
+Suppose a learner gets a very informative batch with probability $1/2$ and an uninformative one otherwise. The average information is large, but on half of the runs the learner learns little, so its expected error is about half the maximum. Expected error behaves like the expected \emph{reciprocal} of information, which rare informative events cannot make small. Masks create exactly such random bonuses: a masked release makes the next batch more informative. If masks are tossed independently, many runs receive no bonus. The cure is to coordinate the masks across runs, using a shared random seed $U$: at each step, mask the release on those values of $U$ that have accumulated the least bonus so far. The lower bound shows nothing better is possible, because a learner whose earlier releases are accurate cannot, on most runs, also make the next batch's synthetic draws recognisable. One more twist matters: a single bonus larger than the precision we are seeking is no more useful than one of exactly that size, so bonuses must be capped before they are counted.
+
+\subsection{Contributions}\label{sec:contrib}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item Theorem~\ref{latest}: a necessary and sufficient scalar criterion for simultaneous risk targets when synthetic draws come from the latest release, with constants $1/2048$ and $8/\kappa$, and the least-load schedule attaining it (Section~\ref{sec:latest}).
+\item Theorem~\ref{general}: for arbitrary known mixtures of earlier releases, a two-way reduction between policies and random mask schedules with explicit constants (Section~\ref{sec:main}).
+\item Theorem~\ref{fixed}: for a fixed schedule, the terminal minimax risk with suitable fixed earlier rules equals the expected reciprocal information up to universal factors, so the Jensen gap is genuine for fixed schedules (Section~\ref{sec:fixed}).
+\item Theorem~\ref{powers}: sharp simultaneous rates for moving windows of recent releases and polynomial growth, including the faster rate in \cite[Claim~2]{kg1} (Section~\ref{sec:rates}, Figure~\ref{fig:exponents}).
+\item Theorem~\ref{consistency}, Proposition~\ref{baseline} and Corollary~\ref{baselinesharp}: consistency and rates under uniform replay of all earlier releases; Theorem~\ref{tower}: an exact iterated-logarithm test for the balanced mixture (Section~\ref{sec:replay}).
+\item Proposition~\ref{rule}: an effective-sample-size rule of thumb, attainable at every generation and matched by a lower bound for policies whose earlier risks follow the same profile, with practitioner guidance (Section~\ref{sec:rule}, Figure~\ref{fig:rule}).
+\item Theorem~\ref{path}, Corollary~\ref{limits} and Theorem~\ref{strong}: behaviour along a single run, and a criterion for almost-sure consistency with arbitrary metadata (Section~\ref{sec:path}).
+\item Code that checks the scheduling inequalities exactly, solves the finite schedule linear programme with exact certificates for small cases, computes the rule of thumb, and simulates the released estimates (Section~\ref{sec:compute}).
+\end{itemize}
+
+\subsection{What is not claimed}
+We do not claim exact minimax constants; our constants are explicit but large. The model assumes a fixed categorical source, deterministic batch sizes and known mixing proportions (including the law of any provenance metadata); Remark~\ref{rem:channel} explains why the last assumption matters. Masks are deliberately inaccurate releases; a policy that uses them is acceptable only when the users of intermediate releases tolerate that, and the guarantees are for bounded losses (under logarithmic loss a point mass has infinite risk). Nothing here is an empirical statement about neural language or image models. We make no priority claim beyond what is stated in Section~\ref{sec:prior}.
+
+\subsection{Relation to earlier work}\label{sec:prior}
+Kanabar and Gastpar \cite{kg1} introduced the minimax formulation of recursive discrete distribution estimation with earlier estimators held fixed (\cite[Definition~2]{kg1}), proved upper and lower bounds, and exhibited a family (\cite[Claim~2]{kg1}) in which their bounds have different powers. In \cite{kg2} they added provenance marks (watermarks), with effective sample size $n_i\alpha_i^2(1+\chi^2(Q_1\Vert\bar Q_{\alpha_i}))$ per batch \cite[Theorems~1--2]{kg2}, introduced masking with possibly dependent mask decisions \cite[Section~III-B, Theorem~3]{kg2}, observed that their masked upper bound meets the lower bound when the accumulated information concentrates, and conjectured that a lower bound accounting for sample-path averages could close the remaining gap \cite[Section~IV-B2]{kg2}. They also noted that synthetic data drawn only from the latest estimate may be unrealistic \cite[Section~IV-B4]{kg2}. The model, the watermark information formula and the masking device are theirs. Our additions are the capped criterion and its converse, the least-load construction, the reduction for general mixtures, the fixed-schedule terminal bound, and the consequences listed above.
+
+Mixtures of all earlier generations appear in Fu et al.\ \cite[Section~3.1]{fu}, who consider balanced data cycles for generative models, and in Seddik et al.\ \cite[pp.~10--11]{sed}, who study a categorical experiment where each generation draws from the true source and all earlier models; their learning rules and criteria differ from ours. Gerstgrasser et al.\ \cite{gerstgrasser} compare replacing real data with accumulating it and find that accumulation avoids collapse in several settings; our model always accumulates. Bertrand et al.\ \cite{bertrand} give stability conditions for iterative retraining when the fraction of real data is large enough; Shumailov et al.\ \cite{shumailov}, Alemohammad et al.\ \cite{mad} and Dohmatob et al.\ \cite{dohmatob} describe and analyse degradation when real data are replaced or scarce. The idea of ordering one variable against the sum of others, which underlies our least-load schedule, is familiar from the rearrangement algorithm \cite{pr2012,rearrange}; what we need and prove is a guarantee at every prefix for arbitrarily large bonuses.
+
+\subsection{Roadmap, status of claims and notation}
+Section~\ref{sec:model} states the model and the three general theorems. Sections~\ref{sec:latest}--\ref{sec:fixed} prove them. Section~\ref{sec:rates} derives rates; Section~\ref{sec:replay} treats uniform and balanced historical mixtures; Section~\ref{sec:rule} gives the rule of thumb and practical guidance; Section~\ref{sec:path} studies single runs; Section~\ref{sec:compute} describes computation and a finite comparison; Section~\ref{sec:limits} lists limitations and Section~\ref{sec:plain} summarises in plain English. Appendix~\ref{app:proofs} contains the longer proofs, with a reading guide.
+
+\begin{table}[h]\small
+\caption{Claims and how each was checked. ``Proof'' means a complete written proof in this paper; ``code'' refers to the scripts of Section~\ref{sec:compute}.}\label{tab:status}
+\centering
+\begin{tabular}{@{}p{0.27\textwidth}p{0.35\textwidth}p{0.3\textwidth}@{}}\toprule
+Claim & Status & Additional checks\\\midrule
+Theorem~\ref{latest} & Proof, explicit constants & Exact scheduling checks; simulation of released estimates\\
+Theorem~\ref{general} & Proof, explicit constants & Constants recomputed numerically\\
+Theorem~\ref{fixed} & Proof, explicit (large) constants & Independent proof audit\\
+Theorem~\ref{powers} & Proof (Appendix~\ref{app:powers}) & Independent proof audit\\
+Theorems~\ref{consistency}, \ref{tower}; Prop.~\ref{baseline} & Proof (tower: Appendix~\ref{app:tower}) & Independent proof audit\\
+Proposition~\ref{rule} & Proof & Exact check that the criterion equals one\\
+Theorems~\ref{path}, \ref{strong}; Cor.~\ref{limits} & Proof & Independent proof audit\\
+Finite comparison (Sec.~\ref{sec:compute}) & Exact rational computation & Recomputed independently\\
+Formal verification & Not formalised & ---\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\small
+\caption{Notation. Each symbol has one meaning throughout.}\label{tab:notation}
+\centering
+\begin{tabular}{@{}ll@{}}\toprule
+$p\in\Delta_k$ & unknown true distribution on $k\ge2$ categories\\
+$n_i$, $q_i$ & size of batch $i$; estimate released after batch $i$\\
+$W$, $\beta_i(W)$, $\lambda_{ij}(W)$ & provenance metadata; posterior probability that a draw is real / from $q_j$\\
+$\alpha_i=\E\beta_i$ & real (fresh) fraction of batch $i$; $f_i=n_i\alpha_i$ expected fresh count\\
+$d_i$, $c_i$ & baseline and extra (mask) information of batch $i$ in the latest-release model, \eqref{dc}\\
+$m$, $T_t$, $\phi$ & loss-dependent constants and precision function, Table~\ref{tab:loss}\\
+$r_t$, $R_t$ & risk target; worst-case risk of the policy at time $t$\\
+$A_t$, $F_t(r)$ & baseline information and criterion of Theorem~\ref{latest}\\
+$B_j\in\{0,1\}$ & mask decision for release $j$ ($B_j=1$: release a point mass)\\
+$u_i$, $w_i$, $I_t$ & unmasked synthetic weight, per-draw information, cumulative information \eqref{gain}\\
+$G_t(B)$ & schedule objective \eqref{profile}\\
+$U$, $\Lambda_i(u)$ & shared uniform seed; accumulated bonus (``load'') of seed $u$\\
+$\hat p_t$, $V$, $M_t$ & unprojected-then-projected estimate; per-draw increment; centred sum\\
+$\kappa$ & lower bound for $F_t$ in the achievability part of Theorem~\ref{latest}\\
+$\theta_j$, $J$, $\hat\theta$ & prior parameters, selected pair and its estimate in the lower bounds\\
+$\mathcal H^2$ & squared Hellinger distance\\
+$v_i$, $\gamma$, $\eta=1-\gamma$ & window length, its growth exponent, complementary exponent (Sec.~\ref{sec:rates})\\
+$a$, $b$ & growth exponents: $\alpha_i\asymp i^{-a}$, $f_i\asymp i^{b}$ (Sec.~\ref{sec:rates})\\
+$H_0$ & stabilising weight $65536$ in Section~\ref{sec:fixed}\\
+$L$, $\psi$, $\tau$ & density floor and posterior density in Lemma~\ref{small}; tail exponent\\
+$\pi_i$, $\sigma$, $\omega$ & mask budgets; $\delta^2/m$ in Section~\ref{sec:latest}; exponent in Theorem~\ref{latest}(c)\\
+$\Gamma_j$, $\mathfrak h(x)$ & tower checkpoints $\Gamma_0=4$, $\Gamma_{j+1}=2^{\Gamma_j}$; their counting function (Sec.~\ref{sec:replay})\\
+$S_t$ & effective sample size of Proposition~\ref{rule}\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Model and main results}\label{sec:model}
+\goal{State the model precisely, define what it means for a sequence of risk targets to be attainable, and state the three general theorems.}
+
+Let $p\in\Delta_k$, $k\ge2$, be unknown. Batch $i\ge0$ contains $n_i$ trials, independent conditional on the past, with $n_0\ge1$. After each batch the learner releases an estimate $q_i\in\Delta_k$. It keeps all observations, metadata, earlier releases and its private randomisation. At each trial it first sees metadata $W$ with a known law that does not depend on $p$, independent of the past and of other trials, and then a symbol $X$. Given $W$ and the history,
+\begin{equation}\label{mix}
+ \mathcal L(X\mid W,\mathrm{past})=\beta_i(W)\,p+\sum_{j<i}\lambda_{ij}(W)\,q_j,\qquad
+ \beta_i+\sum_{j<i}\lambda_{ij}=1,
+\end{equation}
+with known nonnegative coefficients. Batch sizes and mechanisms are deterministic. Write $\alpha_i=\E_W\beta_i$ and take $\beta_0=1$. Constant $W$ means no provenance information. A detector whose output depends on whether a draw is real or synthetic, but not on the symbol, gives posterior probabilities as coefficients; metadata may also reveal the age of a synthetic source.
+
+In the \emph{latest-release} model only $\lambda_{i,i-1}=1-\beta_i$ can be positive. A detector with output laws $Q_1$ (real) and $Q_0$ (synthetic) has $\beta_i=\alpha_i\,dQ_1/d\bar Q$ for $\alpha_i>0$, where $\bar Q=\alpha_iQ_1+(1-\alpha_i)Q_0$. Define
+\begin{equation}\label{dc}
+ d_i=n_i\E\beta_i^2,\qquad c_i=n_i\E[\beta_i(1-\beta_i)]=n_i\alpha_i-d_i .
+\end{equation}
+Then $d_i=n_i\alpha_i^2(1+\chi^2(Q_1\Vert\bar Q))$, the watermark effective sample size of \cite[Theorem~1]{kg2}. Without marks $d_i=n_i\alpha_i^2$; with perfect provenance $d_i=n_i\alpha_i$ and $c_i=0$. We set $0/0=0$ in all information expressions. Intuitively $d_i$ is what batch $i$ contributes when the previous release is an ordinary estimate, and $d_i+c_i=n_i\alpha_i$ is what it contributes when the previous release was a point mass, because then every draw not equal to that point is recognisably real.
+
+\paragraph{Risk profiles.} For a policy let $R_t=\sup_p\E_p\ell(q_t,p)$. Fix targets $0<r_t\le1$. A profile $(r_t)$ is \emph{attainable up to a factor $C$} if one policy satisfies $R_t\le Cr_t$ for every $t$. The loss fixes $m$, $T_t$ and $\phi$:
+\begin{table}[h]\centering\small
+\caption{Loss-dependent quantities. $T_t$ is the precision required by the target $r_t$.}\label{tab:loss}
+\begin{tabular}{@{}lccc@{}}\toprule
+Loss & $m$ & $T_t$ & $\phi(I)$\\ \midrule
+$\ell_{\sq}(q,p)=\|q-p\|_2^2$ & $1$ & $1/r_t$ & $1/(1+I)$\\
+$\ell_{\tv}(q,p)=\|q-p\|_1/2$ & $\lfloor k/2\rfloor$ & $m/r_t^2$ & $\min\{1,\sqrt{m/(1+I)}\}$\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\noindent For total variation, $\min\{1,\sqrt{m/(1+I)}\}$ and $\min\{1,\sqrt{m/(m+I)}\}$ differ by at most a factor $\sqrt2$; we use whichever is convenient and say so. All constants below are independent of $k$, the horizon and the mechanism.
+
+\subsection{Latest release}
+\begin{thm}[A scalar criterion for the latest release]\label{latest}
+Put $A_t=m+\sum_{i=0}^t d_i$ and
+\begin{equation}\label{clip}
+ F_t(r)=\frac{A_t+\sum_{i=1}^t r_{i-1}\min\{c_i,T_t\}}{T_t}.
+\end{equation}
+\begin{enumerate}[label=(\alph*),itemsep=1pt]
+\item If some policy has $R_j\le r_j$ for all $j\le t$, then $F_t(r)\ge1/2048$. An earlier target equal to one may be left unconstrained.
+\item If $F_t(r)\ge\kappa$ for every $t$, with $0<\kappa\le1$, then a single policy has $R_t\le(8/\kappa)\,r_t$ for every $t$, for either loss.
+\item A profile is attainable up to some finite factor if and only if $\inf_tF_t(r)>0$. Quantitatively, $R_t\le Cr_t$ for all $t$ with $C\ge1$ implies $\inf_tF_t(r)\ge C^{-(\omega+1)}/2048$, with $\omega=1$ for squared loss and $\omega=2$ for total variation.
+\end{enumerate}
+\end{thm}
+The numerator of \eqref{clip} has a baseline $A_t$ and a capped bonus term: batch $i$ can add its extra information $c_i$ only if release $i-1$ was a mask, which costs risk at time $i-1$, so masks there can occur with probability at most of order $r_{i-1}$; and a bonus larger than the required precision $T_t$ is worth no more than $T_t$. Without the cap the criterion would fail. For instance, take squared loss, $n_0=M$, $n_1=M^6$, $\alpha_1=M^{-3}$ and no marks. An initial risk of order $1/M$ permits an uncapped bonus term of order $M^2$, which would suggest terminal risk of order $M^{-2}$; the capped criterion shows the terminal risk is of order at least $1/M$, which the empirical estimate already attains.
+
+\subsection{General mixtures and mask schedules}
+A \emph{schedule} is a random sequence $B=(B_j)_{j\ge0}$ of binary decisions with a known joint law that does not depend on $p$ and is independent of the sampling. Define
+\begin{equation}\label{gain}
+ u_i(W,B)=\sum_{j<i}\lambda_{ij}(W)(1-B_j),\quad
+ w_i(B)=\E_W\frac{\beta_i^2}{\beta_i+u_i},\quad
+ I_t(B)=\sum_{i=0}^t n_iw_i(B),
+\end{equation}
+and the schedule objective
+\begin{equation}\label{profile}
+ G_t(B)=\Prb(B_t=1)+\E_B\,\phi(I_t(B)).
+\end{equation}
+Here $u_i$ is the weight of synthetic draws from unmasked releases, and $w_i$ is the information per draw when all masked releases are the same point mass. In the latest-release model $I_t=\sum_{i\le t}d_i+\sum_{i=1}^tc_iB_{i-1}$, so $\E I_t=\sum_{i\le t}d_i+\sum_{i=1}^t c_i\Prb(B_{i-1}=1)$. Without marks this is the expected denominator in \cite[eq.~(10)]{kg2}; their display (12) gives the same expression up to the factor $1-\alpha_i$ and an index shift, which they treat within constant factors, and we work with the exact expansion of (10).
+
+\begin{thm}[General mixtures]\label{general}
+\begin{enumerate}[label=(\alph*),itemsep=1pt]
+\item For every policy with worst-case risks $R_t$ there is a single schedule $B$, whose law does not depend on $p$, with $G_t(B)\le C_\ell R_t$ for every $t$, where $C_{\sq}=4144$ and $C_{\tv}=224$. Moreover $\E_B\phi(I_t(B))\le (C_\ell-\delta_\ell)R^*_t$, with $\delta_{\sq}=256$, $\delta_{\tv}=32$, where $R^*_t$ is the minimax risk of a terminal estimate at time $t$ with the policy's earlier releases held fixed.
+\item Conversely, for every schedule $B$ there is a policy with $R_t\le3\,G_t(B)$ for every $t$, for either loss.
+\end{enumerate}
+\end{thm}
+The schedule in (a) is extracted from the behaviour of the policy under a fixed prior; it need not coincide with any masks the policy declares. That is essential: the following example shows that declared masks alone do not determine terminal risk. Take $n_0=1$, so that the first empirical estimate is already a point mass; take $B\equiv0$, $n_1=N^2$, $\alpha_1=1/N$ and no marks. Then $I_1=2$, but the corrected second-batch estimate $(\widehat p_1-(1-\alpha_1)q_0)/\alpha_1$, projected onto the simplex, has squared risk at most $2/N$, because $q_0$ is in effect a mask.
+
+\begin{thm}[Terminal estimation with fixed earlier rules]\label{fixed}
+For every schedule and each loss there is one sequence of release rules such that, at every $t$, the minimax risk $R^*_t$ of a terminal estimate using data through $t$ satisfies
+\[
+ \E_B\phi(I_t)/K^-_\ell\ \le\ R^*_t\ \le\ K^+_\ell\,\E_B\phi(I_t),
+\]
+with $K^+_{\sq}=196608$, $K^-_{\sq}=21845$, $K^+_{\tv}=515$, $K^-_{\tv}=327$. The continuing policy that releases these estimates has worst-case risk between $G_t(B)/43691$ and $196608\,G_t(B)$ for squared loss, and between $G_t(B)/654$ and $515\,G_t(B)$ for total variation.
+\end{thm}
+Theorem~\ref{fixed} says that for a fixed schedule the expected reciprocal is the true order of the risk: the Jensen gap of \cite{kg2} is real for such schedules. Theorem~\ref{latest} shows it disappears for a designed schedule.
+
+\begin{rem}[Size of the constants]\label{rem:constants}
+The constants come from Hellinger and Fisher-information arguments and from crude moment bounds. They show that the characterisations hold uniformly over $k$, horizon and mechanism; they are not estimates of actual performance. Section~\ref{sec:compute} shows that in small exact examples the relevant ratios are close to one.
+\end{rem}
+
+\begin{rem}[Known mixing proportions are essential]\label{rem:channel}
+All positive results subtract the known synthetic component. If the real fraction $\beta_i$ of a batch following a mask at symbol $1$ is only known to lie in an interval, the batch law depends on $(\beta_i,p)$ only through the products $\beta_ip_x$, $x\neq1$, so it cannot separate $p$ from a rescaled version, and the mask's benefit is lost. If an estimate $\widehat\alpha$ replaces $\alpha$ in the masked estimator of Section~\ref{sec:latest}, the estimator converges to $(\alpha/\widehat\alpha)p+(1-\alpha/\widehat\alpha)e_1$, an order-one bias when $\alpha/\widehat\alpha$ is bounded away from one. Estimating the channel from calibration data is a different decision problem, which we do not treat.
+\end{rem}
+
+%======================================================================
+\section{The cap and a schedule for every prefix}\label{sec:latest}
+\goal{Prove Theorem~\ref{latest}: first that any policy meeting the targets must satisfy the capped inequality (a two-point Hellinger argument), then that the least-load schedule meets the targets whenever the inequality holds.}
+
+\subsection{Converse: part (a)}
+\emph{Prior.} Use $m$ pairs of symbols with probabilities $p_v(2j-1)=(1+\delta v_j)/(2m)$ and $p_v(2j)=(1-\delta v_j)/(2m)$, $v\in\{-1,1\}^m$, and zero elsewhere. Set $\delta^2=8r_t$ for squared loss and $\delta=8r_t$ for total variation. If $\delta>1/4$ then $m/T_t$ alone exceeds $1/1024$ (because $r_t>1/128$, respectively $r_t>1/32$), so assume $\delta\le1/4$; then every coordinate in the support is at least $3/(8m)$.
+
+\emph{Testing.} Estimate each sign $v_j$ by comparing the two coordinates of pair $j$ in $q_t$. A wrong sign costs at least $\delta^2/2$ in squared loss when $m=1$, or $\delta/(2m)$ in total variation for that pair. Since $R_t\le r_t$, under uniform $v$ and $j$ the mean bit error is at most $1/4$. Pairing each $v$ with its neighbour that differs in coordinate $j$, binary testing gives mean total variation at least $1/2$ between the transcript laws of neighbours. With $\mathcal H^2(P,Q)=1-\int\sqrt{dP\,dQ}$ and $\tv\le\sqrt{2\mathcal H^2}$, the mean of $\mathcal H^2$ over edges is at least $1/8$.
+
+\emph{Deficient releases.} At a common past transcript the earlier release is the same under both parameters of an edge. Let $E_{ij}$ be the event that a coordinate of pair $j$ in $q_{i-1}$ is below $1/(8m)$, and $E_{0j}=\varnothing$. A deficient pair costs at least $1/16$ in squared loss when $m=1$, and contributes at least $1/(4m)$ to the total deficit, which equals the total variation. Hence for $i\ge1$
+\[
+ \frac1m\sum_j\Prb_v(E_{ij})\le C^E_\ell\, r_{i-1},\qquad C^E_{\sq}=16,\quad C^E_{\tv}=4 ,
+\]
+trivially so when $r_{i-1}=1$.
+
+\emph{One batch.} On an edge, each of the two affected symbol probabilities changes by $\beta_i\delta/m$, and their sum over the two laws is $\beta_i/m+2(1-\beta_i)q_{i-1}(x)$. Using $(\sqrt x-\sqrt y)^2\le(x-y)^2/(x+y)$, one trial has $\mathcal H^2$ at most $4\sigma\beta_i^2$ off $E_{ij}$ (the sum is then at least $1/(4m)$) and at most $\sigma\beta_i$ always, where $\sigma=\delta^2/m$. Integrating over $W$ and using subadditivity of $\mathcal H^2$ over a product, the conditional $\mathcal H^2$ of batch $i$ is at most
+\[
+ 4\sigma d_i+\ind_{E_{ij}}\min(1,\sigma c_i),
+\]
+since on $E_{ij}$, $\min(1,\sigma(d_i+c_i))\le \sigma d_i+\min(1,\sigma c_i)$.
+
+\emph{Chain rule.} For laws $P,Q$ followed by Markov kernels $P',Q'$, the affinity of the joint laws is the affinity of $P,Q$ minus $\int\sqrt{dP\,dQ}\,\mathcal H^2(P',Q')$. Bounding $\sqrt{dP\,dQ}$ by $(dP+dQ)/2$, summing over batches, adjoining the learner's randomisation as an independent seed, and averaging over both orientations of every edge gives
+\[
+ \frac18\le 4\sigma\sum_{i=0}^t d_i+C^E_\ell\sum_{i=1}^t r_{i-1}\min(1,\sigma c_i)\le 256\,F_t(r),
+\]
+because $\sigma=8/T_t$ (squared) or $\sigma=64/T_t$ (total variation) and $\min(1,\sigma c_i)\le \sigma\min(c_i,T_t)$. This proves (a) for any fixed past and any terminal rule.
+
+\subsection{The least-load schedule}
+Let $U$ be uniform on $[0,1)$, independent of the sampling. Start with load $\Lambda_0(u)=0$. When release $i-1$ is about to be made, choose a set $S_i\subset[0,1)$ of measure $\pi_i=\min(1,Kr_{i-1})$, $K=2/\kappa$, consisting of the seeds with least current load $\Lambda_{i-1}$ (ties broken by increasing $u$), and set
+\[
+ B_{i-1}=\ind\{U\in S_i\},\qquad \Lambda_i(u)=\Lambda_{i-1}(u)+c_i\ind\{u\in S_i\}.
+\]
+At each step at most one existing interval of constant history is split, so the schedule is finite to describe. Figure~\ref{fig:schedule}(a) shows an example.
+
+\begin{lem}[Every prefix]\label{prefix}
+If $F_t(r)\ge\kappa$ then $A_t+\Lambda_t(u)\ge\kappa T_t/3$ for every seed $u$.
+\end{lem}
+\begin{proof}
+Let $x$ be a seed of minimal final load $h=\Lambda_t(x)$. Indices $i$ with $x\in S_i$ add $c_i\ge r_{i-1}\min(c_i,T_t)$ to $\Lambda_t(x)$, so their total contribution to the numerator sum in \eqref{clip} is at most $h$. Any other index has $\pi_i=Kr_{i-1}<1$, and every seed it selects had load at most $\Lambda_{i-1}(x)\le h$ at that time. For a fixed seed, the bonuses from these other indices, each capped at $T_t$, therefore add up to at most $h+T_t$: all but the last were accumulated while its load was still at most $h$. Integrating over seeds, their contribution to the numerator is $\sum_i r_{i-1}\min(c_i,T_t)=K^{-1}\int\sum_{i:u\in S_i}\min(c_i,T_t)\,du\le(h+T_t)/K$. Hence $\kappa T_t\le A_t+h+\kappa(h+T_t)/2$, so $\kappa T_t/2\le(1+\kappa/2)(A_t+h)$ and $A_t+h\ge\kappa T_t/(2+\kappa)\ge\kappa T_t/3$.
+\end{proof}
+The bound holds at every prefix simultaneously, even when individual bonuses are much larger than $T_t$.
+
+\subsection{Releases and estimation: part (b)}
+Keep an unprojected running sum starting from a fixed probability vector $z$ with unit weight. For each trial of batch $i$ add the vector $V$ below; its weight is deterministic given the schedule (for $i=0$ use the first line with $q_{-1}=0$):
+\[
+\begin{array}{lll}
+\text{release $i-1$ not masked}& V=\beta_i(e_X-(1-\beta_i)q_{i-1}) & \text{weight }\E\beta_i^2,\\
+\text{release $i-1$ masked}& V=e_X-(1-\alpha_i)q_{i-1} & \text{weight }\alpha_i .
+\end{array}
+\]
+Given the past and the schedule, $\E V$ is the weight times $p$. In the first case $\E\|V\|_2^2\le2\E\beta_i^2$; in the second the trace of the covariance is at most $\E\|e_X-q_{i-1}\|^2\le2\alpha_i$ because $q_{i-1}$ is a point mass. The centred terms are martingale differences. The total weight through $t$ is $I_t=\sum_{i\le t}d_i+\sum_{i\ge1}c_iB_{i-1}=A_t-m+\Lambda_t(U)$. Divide the sum by $1+I_t$ and project onto the simplex in Euclidean norm to obtain $\hat p_t$. Orthogonality and non-expansiveness of the projection give conditional squared risk at most $(2+2I_t)/(1+I_t)^2=2/(1+I_t)$, and conditional expected total variation at most $\min\{1,\sqrt{k/[2(1+I_t)]}\}\le2\sqrt{m/(m+I_t)}$ (using $k\le3m$).
+
+When $B_t=1$, draw $Z$ from $\hat p_t$ with fresh randomness and release the point mass $e_Z$; otherwise release $\hat p_t$. This adds at most $\Prb(B_t=1)=\pi_{t+1}\le2r_t/\kappa$ to either expected loss; for squared loss the conditional increase is $1-\|\hat p_t\|^2$. By Lemma~\ref{prefix}, $1+I_t\ge\kappa/(3r_t)$ for squared loss, so $R_t\le6r_t/\kappa+2r_t/\kappa$; for total variation $m+I_t\ge\kappa m/(3r_t^2)$ and $R_t\le2\sqrt3\,r_t/\sqrt\kappa+2r_t/\kappa\le 8r_t/\kappa$.
+
+\emph{Part (c).} If $R_t\le Cr_t$ with $C\ge1$, apply (a) to the targets $r'_t=\min(Cr_t,1)$. When $Cr_t<1$, $T'_t=T_t/C^\omega$, $r'_{i-1}\le Cr_{i-1}$ and $\min(c_i,T'_t)\le\min(c_i,T_t)$, so $1/2048\le F_t(r')\le C^{\omega+1}F_t(r)$. When $Cr_t\ge1$, $F_t(r)\ge m/T_t\ge C^{-\omega}$. Together with (b) this proves (c) and Theorem~\ref{latest}.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/fig1-schedule.pdf}
+\caption{(a) The least-load schedule for $n_0=1$, ten batches of $10^4$ draws with real fraction $1/100$, and targets $r_t=1/S_t$ from Proposition~\ref{rule}. Each vertical line is one run (seed $u$); a shaded cell means release $j$ is a point mass on that run. Later masks go to runs that have not yet had a bonus. (b) The example of Section~\ref{sec:compute}: twenty releases each masked with probability $1/20$. Independent masks leave $36\%$ of runs with no bonus at all; the least-load schedule gives every run exactly one.}\label{fig:schedule}
+\end{figure}
+
+%======================================================================
+\section{Why a schedule suffices for arbitrary mixtures}\label{sec:main}
+\goal{Prove Theorem~\ref{general}. Achievability uses a common point mass for all masked releases and an unbiased running sum. The converse simulates the policy once under a prior, marks the releases that are inaccurate on a randomly chosen pair of symbols, and shows by a Fisher-information argument that the resulting schedule cannot have much more information than the policy's risk allows.}
+
+\subsection{Achievability: part (b)}
+Use the same point mass $e_1$ for every masked release. Conditional on the schedule, put $v=\sum_{j<i}\lambda_{ij}q_j$ and in one trial use
+\begin{equation}\label{V}
+ V=\frac{\beta_i}{\beta_i+u_i}(e_X-v),\qquad g=\frac{\beta_i^2}{\beta_i+u_i}.
+\end{equation}
+Conditional on the history and $W$, $\E V=gp$. All masked sources give symbol $1$, so $\Prb(X\ne1)\le\beta_i+u_i$, and the trace variance of $e_X$ is at most $\E\|e_X-e_1\|^2\le2(\beta_i+u_i)$. The conditional trace variance of $V$ is therefore at most $2g$, and the variance of the conditional mean $gp$ over $W$ is at most $\E_Wg^2\le w_i$. The centred sum $M_t=\sum(V-w_ip)$ over trials through $t$ satisfies
+\begin{equation}\label{mart}
+ \E[\|M_t\|^2\mid B]\le 3 I_t.
+\end{equation}
+With the unit-weight start of Section~\ref{sec:latest}, division by $1+I_t$ and projection, the conditional squared risk is at most $3/(1+I_t)$ and the expected total variation at most $\min\{1,\sqrt{3k/[4(1+I_t)]}\}\le\frac32\phi(I_t)$. Releasing $e_1$ when $B_t=1$ adds at most $2\Prb(B_t=1)$ to squared risk and $\Prb(B_t=1)$ to total variation. Hence $R_t\le3G_t(B)$. (Different atoms for different masked releases would lose the variance bound when $u_i$ is small.)
+
+\subsection{A bound on the probability of accurate estimation}\label{sec:small}
+The converse must turn an adaptive trajectory into a distribution of schedules without conditioning on future decisions. Use the prior
+\begin{equation}\label{prior}
+ \theta_j\ \text{independent uniform on }[1/4,3/4],\qquad
+ (p_{2j-1},p_{2j})=(\theta_j,1-\theta_j)/m,\quad 1\le j\le m,
+\end{equation}
+with remaining masses zero, and an independent uniform $J\in\{1,\ldots,m\}$. We may reveal $J$ and $\theta_{-J}$ to a terminal observer; the policy still acts on its own observations.
+
+\begin{lem}[Stopped experiment]\label{small}
+Suppose a transcript is stopped before batches, by a rule that uses only past observations, parameter-free randomisation and the revealed $(J,\theta_{-J})$, in such a way that on each active trial the two probabilities in pair $J$, conditional on $W$ and the past, are each at least $(\beta_i+u_i)/(Lm)$, where $u_i$ is a known function of $W$ and the past (not of $\theta_J$ at a fixed transcript). Suppose the accumulated sum of $n_i\E_W[\beta_i^2/(\beta_i+u_i)]$ over active batches is at most $s$ on every path. Then every estimate $\hat\theta$ of $\theta_J$ from the stopped experiment satisfies $\Prb\{|\hat\theta-\theta_J|\le\varepsilon\}\le2\varepsilon(2+\sqrt{2Ls/m})$.
+\end{lem}
+\begin{proof}
+At a fixed transcript past releases are fixed. Only the two symbol probabilities of pair $J$ depend on $\theta_J$, with derivatives $\pm\beta_i/m$, so the conditional Fisher information of an active trial is at most $(2L/m)\E_W[\beta_i^2/(\beta_i+u_i)]$. Stopping uses only past observations and revealed variables. After stopping, pad with dummy observations. Conditional scores have mean zero, so the expected square of the total score is at most $2Ls/m$. Along each transcript of positive likelihood the likelihood is a product of factors that are either bounded below by $(\beta_i+u_i)/(Lm)>0$ on $[1/4,3/4]$ or free of $\theta_J$; it is therefore a positive polynomial in $\theta_J$ there, which justifies the score calculation even for discontinuous decision rules. Under the uniform prior the posterior density $\psi$ on an interval of length $1/2$ satisfies $\sup \psi\le2+\int|\psi'|$, and $\psi'=\psi\,\partial_{\theta_J}\log\mathcal L$, where $\mathcal L$ is the likelihood of the stopped transcript. Averaging and Cauchy--Schwarz give $\E\sup \psi\le2+\sqrt{2Ls/m}$. Integrate over an interval of length $2\varepsilon$ around $\hat\theta$.
+\end{proof}
+
+\subsection{Extracting a schedule from any policy: part (a)}
+Simulate the policy once under \eqref{prior} with its independent $J$. Mark release $j$ by $B_j^0=1$ when either coordinate of pair $J$ in $q_j$ is below $1/(8m)$, and $B_j^0=0$ otherwise. The law of $B^0$ is fixed by the policy and the prior, so it does not depend on the parameter of any new experiment. A marked pair has a deficit of at least $1/(8m)$, so
+\begin{equation}\label{maskprob}
+ \Prb(B_j^0=1)\le 64R_j\ \text{(squared loss)},\qquad
+ \Prb(B_j^0=1)\le8R_j\ \text{(total variation)}.
+\end{equation}
+Write $D_t^0=1+I_t(B^0)$. For $s\ge m$, stop before the first batch that would push $1+I_i(B^0)$ above $s$; this is possible because the next increment depends only on earlier releases and known laws. Every unmarked earlier release contributes at least $1/(8m)$ to each coordinate of pair $J$, and the true probabilities are at least $1/(4m)$, so Lemma~\ref{small} applies with $L=8$. On $\{D_t^0\le s\}$ the experiment has not stopped by $t$. Let $\widehat q$ be any terminal rule with worst risk $R$ for the given past and put $\hat\theta=m\widehat q_{2J-1}$. The second moment of $\hat\theta-\theta_J$ is at most $R$ for squared loss ($m=1$); for total variation the first absolute moment is at most $2R$ after averaging over $J$. Since $2+4\sqrt{s/m}\le6\sqrt{s/m}$, a union bound and Markov's inequality give
+\begin{equation}\label{tail}
+ \Prb(D_t^0\le s)\le
+ \begin{cases}
+ 12\varepsilon\sqrt{s}+R/\varepsilon^2 & (\sq),\\
+ 12\varepsilon\sqrt{s/m}+2R/\varepsilon & (\tv).
+ \end{cases}
+\end{equation}
+This holds with the infimum terminal risk $R_t^*$ by taking limits; no terminal decision enters $D_t^0$. With $Y=\phi(I_t(B^0))$, substituting $s=1/y$ or $s=m/y^2$ and optimising $\varepsilon$ gives, for $0<y\le1$,
+\[
+ \Prb(Y\ge y)\le 3\cdot6^{2/3}(R_t^*/y)^{1/3}\quad(\sq),\qquad
+ \Prb(Y\ge y)\le 4\sqrt6\,(R_t^*/y)^{1/2}\quad(\tv).
+\]
+\emph{Four copies.} The tail exponents are too weak to integrate. Draw four independent copies of the whole mark sequence $B^0$ (each with its own prior draw and its own run of the policy) and let $B$ be their coordinatewise maximum. Each $I_t$ is nondecreasing in the mask decisions (masking only lowers $u_i$), so $\phi(I_t(B))$ is at most the minimum over the four copies, and $\Prb(\phi(I_t(B))\ge y)\le\min\{1,K^4(R^*_t/y)^{4\tau}\}$ with $\tau=1/3$ or $1/2$ and $K$ as above. Integrating over $y\in[0,1]$ gives $\E\phi(I_t(B))\le4K^3R^*_t=3888R^*_t$ for squared loss and $2K^2R^*_t=192R^*_t$ for total variation. Marginal mask probabilities are at most four times \eqref{maskprob}, that is $256R_t$ and $32R_t$. Since $R^*_t\le R_t$, this proves Theorem~\ref{general}(a) with the stated constants. One distribution serves all horizons, and the simulation uses candidate laws from a known prior, never samples from the unknown law. Exactly four copies are needed: three would give exponent one for squared loss, whose integral diverges logarithmically.
+
+%======================================================================
+\section{The matching fixed-policy bound}\label{sec:fixed}
+\goal{Prove Theorem~\ref{fixed}: for any fixed schedule, explicit release rules whose terminal minimax risk is exactly of the order of the expected reciprocal information. The stabilising constant below keeps unmasked releases informative about a typical pair under a single prior; it is for the proof only.}
+
+Fix the schedule. Let $H_0=65536$ (any $H_0>25728$ would do), let $z$ be uniform on the first $2m$ symbols, and with \eqref{V} form
+\[
+ y_s=\frac{H_0mz+\sum V}{H_0m+I_s}=\mu_s+\frac{M_s}{H_0m+I_s},\qquad \mu_s=\frac{H_0mz+I_sp}{H_0m+I_s}.
+\]
+For squared loss let $q_s^0$ be the Euclidean projection of $y_s$ onto $\Delta_k$. For total variation set negative coordinates to zero and normalise, using $z$ if nothing remains. Release $q_s^0$ unless $B_s=1$, in which case release $e_1$; keep the raw sums, so \eqref{mart} applies.
+
+\emph{Upper bounds.} For squared loss the conditional risk of $q_t^0$ is at most $(2H_0^2+3I_t)/(H_0+I_t)^2\le3H_0/(1+I_t)$. For total variation, truncation cannot increase the $\ell_1$ distance to $p$ and normalisation at most doubles it, so $\tv(q_t^0,p)\le\|y_t-p\|_1$, also in the fallback case. The conditional expected loss is at most $\min\{1,(2H_0m+\sqrt{3kI_t})/(H_0m+I_t)\}\le(2\sqrt{H_0}+3)\phi(I_t)$. Adding the mask cost ($2\Prb(B_t=1)$ or $\Prb(B_t=1)$) gives the upper constants $3H_0=196608$ and $2\sqrt{H_0}+3=515$.
+
+\emph{Lower bound.} Use \eqref{prior}. We first show that with probability at least $7/8$ (over $J$ and the sample, given the schedule and any $p$ in the prior) the selected pair has both released probabilities at least $1/(16m)$ at every unmasked stage $s<t$. On each nonempty block $2^\nu H_0m\le H_0m+I_s<2^{\nu+1}H_0m$ with final stage $l$, Doob's inequality coordinatewise and \eqref{mart} give $\E\sum_x\max_{s\le l}|M_s(x)|^2\le4\E\|M_l\|^2\le24\cdot2^\nu H_0m$. For squared loss ($m=1$) the probability that $\|y_s-\mu_s\|_2>1/8$ somewhere in the block is at most $1536/(2^\nu H_0)$; otherwise non-expansiveness keeps the two projected coordinates at least $1/8$, because those of $\mu_s$ are at least $1/4$. For total variation, averaging over pairs, the probability that a selected coordinate of $y_s-\mu_s$ exceeds $1/(8m)$ in absolute value in the block is at most $1536/(2^\nu H_0)$, and the probability that $\|y_s-\mu_s\|_1>1$ is at most $72/(2^\nu H_0)$ by $k\le3m$. Off these events the selected raw coordinates are at least $1/(8m)$ and the positive part has mass at most two. Summing over $\nu\ge0$ gives at most $3216/H_0<1/8$.
+
+Stop after the first unmasked release violating the pair bound. On active trials each selected probability is at least $\beta_i/(4m)+u_i/(16m)$, so Lemma~\ref{small} applies with $L=16$ and $s=I_t(B)$. With $\rho(B)=[16(2+\sqrt{32I_t(B)/m})]^{-1}$, the chance of estimating $\theta_J$ within $\rho$ is at most $1/8$ in the stopped experiment and at most $1/4$ in the original one. Apply this to $m\widehat q_{2J-1}$: the prior mean loss is at least $3\rho^2/4$ (squared) or $3\rho/8$ (total variation). One checks $3\rho^2/4\ge\phi(I_t)/21845$ and $3\rho/8\ge\phi(I_t)/327$. Because the prior is the same for every schedule, these bounds can be averaged over schedules before taking the worst case. Finally, at $p=e_2$ a forced mask costs exactly $2$ or $1$, and the larger of the mask cost and the terminal bound is at least half their sum, giving the continuing-policy constants.
+
+%======================================================================
+\section{Sharp rates for a moving window}\label{sec:rates}
+\goal{Use Theorem~\ref{general} to find the best simultaneous rates when synthetic draws come from a window of recent releases and all quantities grow polynomially. The latest-release case answers the example of Kanabar and Gastpar.}
+
+Consider unlabelled synthetic draws taken uniformly from the last $v_i$ releases, $1\le v_i\le i$, and assume as $i\to\infty$
+\begin{equation}\label{growth}
+ v_i\asymp i^\gamma\ (0\le\gamma<1),\qquad \alpha_i\asymp i^{-a}\ (a>0),\qquad f_i=n_i\alpha_i\asymp i^b,
+\end{equation}
+where $\asymp$ means two-sided bounds with fixed positive constants. Write $\eta=1-\gamma$ and $A_t=1+\sum_{i\le t}n_i\alpha_i^2$. A positive sequence $\varrho_t$ is a \emph{sharp simultaneous order} if some policy has $R_t=O(\varrho_t)$ and no policy has $R_t=o(\varrho_t)$. This rules out a uniform asymptotic improvement; it does not exclude doing better at isolated times by sacrificing others.
+
+\begin{thm}[Window lengths and batch growth]\label{powers}
+For squared loss the sharp simultaneous order under \eqref{growth} is $1/\max(A_t,P_t)$, $t\ge3$, where
+\[
+ P_t=\begin{cases}
+ 1& b<-1,\\
+ \sqrt{\log t}& b=-1,\\
+ t^{(1+b)/2}& -1<b\le 2\eta-1,\\
+ t^\eta\log t& b>2\eta-1 .
+ \end{cases}
+\]
+In particular in the latest-release case $\gamma=0$, $P_t=t^{(1+b)/2}$ for $-1<b\le1$; for the example $b=1/2$, $a=7/8$ of \cite[Claim~2]{kg1}, $\max(A_t,P_t)\asymp t^{3/4}$, so the faster rate $t^{-3/4}$ is attainable at every generation simultaneously.
+\end{thm}
+The mechanism is visible in the proof (Appendix~\ref{app:powers}): masking a run of consecutive releases longer than the window makes the following batches entirely recognisable, at a cost in risk proportional to the fraction of runs on which this is done. For slowly growing batches it pays to mask long runs on a few seeds; for fast-growing batches the gain from one short run is so large that it suffices to give each seed one opportunity in a late epoch. Figure~\ref{fig:exponents} plots the exponents.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.78\textwidth]{figures/fig2-exponents.pdf}
+\caption{Best polynomial exponent $e$ in $R_t\asymp t^{-e}$ against the growth exponent $b$ of the expected fresh count, for real fraction $\alpha_i\asymp i^{-7/8}$ (Theorem~\ref{powers}, Proposition~\ref{baseline}). Green: perfect provenance labels. Orange: no masks, which is also the best possible under uniform replay of all earlier releases. Blue: designed masks with synthetic draws from the latest release (solid) or from a window of about $t^{1/2}$ recent releases (dashed). The dots mark the example of \cite[Claim~2]{kg1}: $3/4$ versus $5/8$.}\label{fig:exponents}
+\end{figure}
+
+%======================================================================
+\section{When the synthetic source can be any earlier release}\label{sec:replay}
+\goal{Treat synthetic draws spread uniformly over all earlier releases, as in the balanced data cycles of Fu et al.\ and the experiment of Seddik et al. Here masks help much less, and in the balanced case consistency is possible only on iterated-logarithm scales.}
+
+\emph{Uniform replay} means $\lambda_{ij}(W)=(1-\beta_i(W))/i$ for $i\ge1$; the metadata do not select an age among synthetic sources.
+
+\begin{thm}[Consistency with uniform replay]\label{consistency}
+For fixed $k$, a policy with $R_t\to0$ exists, for either loss, if and only if
+\begin{equation}\label{cons}
+ \sum_{i\ge1} M_i=\infty,\qquad
+ M_i=n_i\E_W\frac{\beta_i^2}{\beta_i+(1-\beta_i)/i}.
+\end{equation}
+For the latest release, or any uniformly bounded window of recent releases, the condition is $\sum_in_i\alpha_i=\infty$.
+\end{thm}
+\begin{proof}
+If $R_t\to0$, Theorem~\ref{general}(a) gives a schedule with vanishing mask probabilities and $\E\phi(I_t)\to0$, hence $I_\infty=\infty$ almost surely (monotone convergence of $I_t$, bounded convergence of $\phi$). Almost surely some release is unmasked, since the probability that all are masked is at most each marginal; after it, $u_i\ge(1-\beta_i)/i$ and $n_iw_i\le M_i$, so $\sum M_i=\infty$. For bounded windows use $n_iw_i\le n_i\alpha_i$.
+
+For sufficiency, in round $l=1,2,\ldots$ divide the seed interval into $l$ equal parts and give each part in turn a block $[s,e)$ of consecutive releases which it alone masks, choosing $e>s$ with $\sum_{s<i\le e}M_i\ge(s+1)l^2$ (possible by divergence) and starting the next block at $e$. On that part $u_i\le(1-\beta_i)s/i$ during the block, so the gain is at least $l^2$. Each seed gains at least $l^2$ per round while each release is masked with probability $1/l$; Theorem~\ref{general}(b) applies. For a bounded window, discard the window length at the start of each block and accumulate at least $l^2$ real mass in the remaining batches, where $u_i=0$.
+\end{proof}
+For example, without marks take $n_i=1$ and $\alpha_i=1/[i\log(i+2)]$. The expected real mass diverges, yet $M_i\asymp1/(i\log^2i)$ is summable: uniform replay prevents consistency, while the latest-release mechanism allows it. When $\alpha_i=1/(i+1)$ the criterion holds for fixed positive batch sizes.
+
+\begin{prop}[The baseline for polynomial targets]\label{baseline}
+Under uniform replay, any squared risk bound $R_t=O(r_t)$ with $\sum_{j\ge1}r_j/j<\infty$ requires $(1+\sum_{i\le t}d_i)^{-1}=O(r_t)$. Always releasing unmasked estimates attains this baseline.
+\end{prop}
+\begin{proof}
+The extracted schedule has $\E\sum_{j\ge1}B_j/j<\infty$, so $\sum_jB_j/j<\infty$ almost surely and, by Kronecker's lemma, $i^{-1}\sum_{j<i}B_j\to0$. Eventually $u_i\ge(1-\beta_i)/2$ and $n_iw_i\le2d_i$; with probability at least $1/2$ this holds from a common deterministic index onwards, before which information is bounded by the finite real sample total. Bound $\E(1+I_t)^{-1}$ from below on that event and use Theorem~\ref{general}(a).
+\end{proof}
+
+\begin{cor}[Uniform replay loses the faster exponent]\label{baselinesharp}
+Under uniform replay without marks, with $f_i\asymp i^b$, $\alpha_i\asymp i^{-a}$, $0\le b<1$ and $(1+b)/2<a<1$, the sharp simultaneous order is $t^{-(1+b-a)}$. For $b=1/2$, $a=7/8$ this is $t^{-5/8}$, against $t^{-3/4}$ with the latest release.
+\end{cor}
+\begin{proof}
+The baseline is $A_t\asymp t^{1+b-a}$. If some policy had $R_t=o(t^{-(1+b-a)})$, apply Proposition~\ref{baseline} to $r_t=\max(\sup_{s\ge t}R_s,t^{-2})$, which is nonincreasing, satisfies $R_t\le r_t$ and $\sum_jr_j/j<\infty$ (since $1+b-a>0$), and is $o(t^{-(1+b-a)})$; the proposition then gives $A_t^{-1}=O(r_t)=o(A_t^{-1})$, a contradiction.
+\end{proof}
+
+\subsection{The balanced source at fixed batch size}
+Let $n_i=n\ge1$, with no metadata, and use the balanced mixture
+\begin{equation}\label{balanced}
+ \frac{p+q_0+\cdots+q_{i-1}}{i+1},
+\end{equation}
+the source mechanism of \cite[Section~3.1]{fu} and \cite[pp.~10--11]{sed}. Define checkpoints $\Gamma_0=4$, $\Gamma_{j+1}=2^{\Gamma_j}$ and $\mathfrak h(x)=\max\{j:\Gamma_j\le x\}$ for $x\ge4$, $\mathfrak h(x)=0$ below four; $\mathfrak h$ counts iterated logarithms up to an additive constant.
+
+\begin{thm}[An exact test for decreasing targets]\label{tower}
+Under \eqref{balanced}, for positive nonincreasing $r_t\to0$, the squared risk bound $R_t=O(r_t)$ is attainable if and only if
+\begin{equation}\label{window}
+ \liminf_{t\to\infty}\sum_{j=\mathfrak h(1/r_t)}^{\mathfrak h(t)}r_{\Gamma_j}>0,
+\end{equation}
+with empty sums equal to zero. In particular $O(1/(1+\mathfrak h(t)))$ is attainable, but $O((1+\mathfrak h(t))^{-1-\epsilon})$ is not, for any $\epsilon>0$.
+\end{thm}
+The proof is in Appendix~\ref{app:tower}. The rate $1/\mathfrak h(t)$ is not the fastest: dividing it by $\log(2+\mathfrak h(t))$ still passes \eqref{window}. The very long blocks in the construction make this an asymptotic possibility result; it gives no assurance of useful precision over a few hundred generations.
+
+%======================================================================
+\section{A rule of thumb and practical guidance}\label{sec:rule}
+\goal{Translate Theorem~\ref{latest} into effective sample sizes that a practitioner can compute, and say when provenance labels and masks are worth having.}
+
+In the latest-release model without labels, write $f_i=n_i\alpha_i$ for the expected fresh count of batch $i$. Then $d_i=f_i^2/n_i$ and $c_i=f_i(1-\alpha_i)$. With perfect labels the batch is worth $f_i$.
+
+\begin{prop}[Effective sample size with designed masks]\label{rule}
+Consider the latest-release model and squared loss. Let $A_t=1+\sum_{i\le t}d_i$, $S_0=A_0$, and for $t\ge1$ let $S_t$ be the largest solution of
+\[
+ S=A_t+\sum_{i=1}^t\frac{\min(c_i,S)}{S_{i-1}} .
+\]
+\begin{enumerate}[label=(\alph*),itemsep=1pt]
+\item One policy has $R_t\le 8/S_t$ for every $t$.
+\item Let $C\ge1$. If a policy has $R_j\le C/S_j$ for every $j<t$, then $R_t\ge\bigl[2048\bigl(A_t+C\sum_{i=1}^tc_i/S_{i-1}\bigr)\bigr]^{-1}$. In particular $R_t\ge1/(2048\,C\,S_t)$ whenever $c_i\le S_t$ for all $i\le t$.
+\item $A_t\le S_t\le A_t+\sum_{i=1}^t c_i/S_{i-1}$ and $S_t\le A_t+S_t\sum_{i=1}^t1/S_{i-1}$.
+\end{enumerate}
+\end{prop}
+\begin{proof}
+The function $S\mapsto A_t+\sum_i\min(c_i,S)/S_{i-1}-S$ is concave, nonnegative at $S=A_t$ and tends to $-\infty$, so the largest root exists and is at least $A_t\ge1$. With $r_t=1/S_t$, $T_t=S_t$ and \eqref{clip} gives $F_t(r)=1$ exactly, so (a) follows from Theorem~\ref{latest}(b) with $\kappa=1$. For (b), we may assume $R_t\le1$. Apply Theorem~\ref{latest}(a) to the targets $r_j=\min(1,C/S_j)$ for $j<t$ and $r_t=R_t$, so that $T_t=1/R_t$; bounding $\min(c_i,T_t)\le c_i$ gives $1/2048\le F_t(r)\le R_t\bigl(A_t+C\sum_ic_i/S_{i-1}\bigr)$. When every $c_i\le S_t$, the defining equation gives $\sum_ic_i/S_{i-1}=S_t-A_t$, so the bracket is at most $CS_t$. Part (c) follows from the defining equation with $\min(c_i,S_t)\le c_i$ and $\min(c_i,S_t)\le S_t$.
+\end{proof}
+Two heuristics follow from (c). Each mask bonus counts at most $S_t/S_{i-1}$, so while $S$ changes slowly masks add at most about one unit of effective sample size per generation. When no bonus is capped, $S_t-S_{t-1}=d_t+c_t/S_{t-1}$ exactly; if moreover each $d_t$ is small compared with $c_t/S_{t-1}$, then $S_t-S_{t-1}\approx c_t/S_{t-1}$, so $S_t$ grows roughly like $\sqrt{2\sum_{i\le t}c_i}$, the order found in Theorem~\ref{powers} for $\gamma=0$. Part (b) says that, as long as no single batch carries a bonus larger than $S_t$, a policy whose earlier risks stay within a factor $C$ of the profile $1/S_j$ cannot beat $1/S_t$ at time $t$ by more than the factor $2048C$. A policy that accepts much larger early risk can do better late; for a single final time, masking every release gives information about $\sum f_i$. A single very large bonus is the other exception, which is why (b) keeps the uncapped sum.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/fig3-rule-of-thumb.pdf}
+\caption{Rule of thumb (Proposition~\ref{rule}) for an initial real batch of $100$ and $10^6$ draws per generation. (a) With $0.1\%$ fresh draws, labels give effective sample size $1+n_0+\sum f_i$; without labels it is $1+n_0+\sum f_i^2/n_i$; designed masks raise it to $S_t$, only modestly here. (b) Fresh fraction needed for an effective sample size of $10^4$ (squared risk of order $10^{-4}$) by generation $t$. Without labels the requirement scales as $t^{-1/2}$, with labels as $t^{-1}$.}\label{fig:rule}
+\end{figure}
+
+\paragraph{Practical reading.}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \emph{Without provenance labels}, a batch of $n$ draws of which $f$ are fresh is worth about $f^2/n=f\alpha$ real observations. Halving the fresh fraction at fixed batch size quarters the batch's value. To keep squared error near $\varepsilon$ at generation $t$ with constant $n$ and $\alpha$, one needs roughly $t\,n\alpha^2\gtrsim1/\varepsilon$.
+\item \emph{With perfect labels}, the batch is worth $f$; labels multiply the value of each batch by $1/\alpha$. Partial labels from a detector multiply it by $1+\chi^2(Q_1\Vert\bar Q)$ \cite{kg2}.
+\item \emph{Designed masks} matter only when each generation is worth less than about one unlabelled observation ($f\alpha\lesssim1$); then they can raise the unlabelled effective sample size several-fold, though it stays far below the labelled value (in the example ``$n_0=1$, $n=10^4$, $\alpha=1/100$, $25$ generations'' the script gives $S_{25}=130.0$, against $A_{25}=27$ without masks and $2502$ with labels). Each mask is a deliberately useless release, which most applications cannot accept.
+\item \emph{Under uniform replay} of all earlier releases, masks cannot improve polynomial rates (Proposition~\ref{baseline}), and consistency needs $\sum M_i=\infty$ rather than $\sum f_i=\infty$ (Theorem~\ref{consistency}). Mixing in old model outputs is costlier than mixing in recent ones.
+\item \emph{Knowing the mixing proportions} is required (Remark~\ref{rem:channel}); an error in the assumed fresh fraction produces a bias that does not vanish with more data.
+\end{itemize}
+
+%======================================================================
+\section{Accuracy at a time and along a run}\label{sec:path}
+\goal{Show that small expected error at each fixed time can coexist with recurring large errors along every run, and give the criterion for almost-sure consistency.}
+
+Suppose the metadata distinguish only real from synthetic draws, so that the conditional mixture is $\beta_ip+(1-\beta_i)\bar q_i$ with $\bar q_i$ a known weighted average of earlier releases not depending on the current mark. This includes the latest release and uniform replay. Let $d_i$ be as in \eqref{dc}.
+
+\begin{thm}[Recurring large errors]\label{path}
+If $\sum_id_i<\infty$ and $q_t$ converges in probability to the true law under every law, then for every $p$ and every pair of distinct symbols $x,y$ with $p_x,p_y>0$,
+\begin{equation}\label{osc}
+ \liminf_{i\to\infty}\min\{\bar q_i(x),\bar q_i(y)\}=0
+ \qquad\Prb_p\text{-almost surely}.
+\end{equation}
+Consequently under uniform replay $\limsup_i i^{-1}\sum_{j<i}\|q_j-p\|_2^2\ge\min(p_x,p_y)^2$ almost surely, and twice that for binary $p$. Under latest-release sampling the same bounds hold for $\limsup_j\|q_j-p\|_2^2$. For either mechanism a policy converging almost surely under every law exists exactly when $\sum_id_i=\infty$.
+\end{thm}
+\begin{proof}
+Change $p$ to $p'$ by moving a fixed nonzero amount between $x$ and $y$, keeping both positive. For $\epsilon>0$ and $N\ge1$, stop before the first batch $i\ge N$ at which either synthetic coordinate $\bar q_i(x),\bar q_i(y)$ is below $\epsilon$. On every active trial from $N$ onwards the two affected probabilities under $p'$ are at least $c=\min(\epsilon,p'_x,p'_y)>0$, and the conditional chi-squared divergence of the joint mark and symbol under $p$ from that under $p'$ is at most $2(p_x-p'_x)^2\E\beta_i^2/c$. Before $N$ the denominators are at least $\beta_i\min(p'_x,p'_y)$ when $\beta_i>0$, giving a finite bound for the finite prefix. Under $p'$ the conditional second moment of the one-trial likelihood ratio of $p$ to $p'$ equals one plus that divergence; iterating conditional expectations, with factor one after stopping and $1+z\le e^z$, bounds the second moment of the stopped likelihood ratio by a constant $K_{N,\epsilon}$ for all horizons, because $\sum d_i<\infty$. Hence every event $E$ of the stopped transcript satisfies $\Prb_p(E)\le\sqrt{K_{N,\epsilon}\Prb_{p'}(E)}$. Take $E$ = ``not stopped by $t$ and $q_t$ within $\|p-p'\|_2/3$ of $p$''. Its probability under $p'$ tends to zero; under $p$ its limit is the probability of never stopping, which must therefore be zero. Countably many $N$ and rational $\epsilon$ give \eqref{osc}. Convexity of the squared distance gives the bound on running averages, and binary errors have equal absolute coordinates. Only the laws $p$ and $p'$ are used, so convergence in probability at these two laws suffices.
+
+For the positive direction use the unmasked estimator of Section~\ref{sec:main}, whose cumulative information is $\sum d_i$. With per-trial weights $w$ and cumulative weights $S$ including the current trial, the martingale differences divided by $1+S$ have summable second moments since $\sum w/(1+S)^2\le\int_0^\infty(1+x)^{-2}dx$. The $L^2$ martingale convergence theorem and Kronecker's lemma give $M_t/(1+I_t)\to0$ almost surely; the initial bias vanishes and projection preserves convergence. Necessity follows from \eqref{osc}.
+\end{proof}
+
+\begin{cor}[The whole interval of running errors]\label{limits}
+Let $k=2$, $p=(1/2,1/2)$ and use uniform replay with $\sum_id_i<\infty$. For any policy consistent in probability under every source, the set of limit points of $Z_i=i^{-1}\sum_{j<i}\|q_j-p\|_2^2$ is almost surely exactly $[0,1/2]$. This applies to the consistent policies that exist under \eqref{balanced} by Theorem~\ref{tower}.
+\end{cor}
+\begin{proof}
+Bounded loss and convergence in probability give $\E Z_i\to0$, and Fatou's lemma gives $\liminf Z_i=0$ almost surely. Theorem~\ref{path} gives $\limsup Z_i\ge1/2$, the maximum possible. Since $|Z_{i+1}-Z_i|\le1/[2(i+1)]$, every intermediate value is a limit point.
+\end{proof}
+Thus, for any small tolerance, there are arbitrarily late stretches on which almost all releases have error within that tolerance of the maximum, and others on which almost all have error near zero. The times depend on the run. This is compatible with vanishing expected error at each fixed time, and it means that averaging errors over repeated runs at fixed times can hide the effect: a simulation would have to follow complete trajectories, and even then no finite simulation can certify an asymptotic limit set.
+
+\begin{thm}[Strong consistency for arbitrary metadata]\label{strong}
+For \eqref{mix}, a policy converging almost surely under every $p$ exists if and only if some finite $N\ge0$ satisfies
+\[
+ \sum_{i\ge0} n_i\E_W\frac{\beta_i^2}{\beta_i+\sum_{N\le j<i}\lambda_{ij}}=\infty.
+\]
+\end{thm}
+\begin{proof}
+For sufficiency mask exactly the releases $j<N$ with the common atom; the series is the information accumulated by \eqref{V}, and the martingale argument of Theorem~\ref{path} applies with all later releases unmasked. If every series is finite, take two distinct interior laws on one binary edge. Under almost-sure convergence to the first law there are $\epsilon>0$ and a deterministic $N$ such that, with positive probability, both coordinates of every $q_j$, $j\ge N$, exceed $\epsilon$. Stop immediately after the first violation from $N$ on. Each affected probability under the second law on active trials is at least $c(\beta_i+\sum_{N\le j<i}\lambda_{ij})$ with $c>0$, so the one-trial chi-squared divergence is at most $(2\Delta^2/c)\E_W[\beta_i^2/(\beta_i+\sum_{N\le j<i}\lambda_{ij})]$, where $\Delta$ is the mass moved. The likelihood-ratio argument of Theorem~\ref{path} with the finite series contradicts consistency at the two laws.
+\end{proof}
+The criterion allows lasting influence from early releases: if the only synthetic source is always $q_0$, masking that one release gives strong consistency whenever the total expected real mass diverges.
+
+%======================================================================
+\section{Computation and a finite comparison}\label{sec:compute}
+\goal{Explain how to compute good schedules for finite horizons, give a concrete example in which coordinating masks changes the risk, and describe the accompanying code.}
+
+\paragraph{A linear programme over schedules.} For horizon $H$ and targets $r_t$, minimise $\max_{t\le H}G_t(B)/r_t$ over distributions of schedules. With $B_H=0$ (a final mask has no benefit) there are $2^H$ deterministic schedules $b$, each giving a column $(b_t+\phi(I_t(b)))/r_t$; the objective is the largest coordinate of a convex combination of columns. By Theorem~\ref{general} the value of this linear programme is within the factors $3$ and $C_\ell$ of the optimal worst relative risk; it need not equal it. Under uniform replay only the number of unmasked releases so far and the current $D=1+I$ matter. For squared loss with rational inputs, round $D$ down after each batch to powers of $g=1+1/(H+1)$; by induction the rounded value is within $g^{H+1}<e$ of the exact one, so a flow formulation on $O((H+1)^3\log(2+\sum n_i))$ state--time pairs overestimates the schedule optimum by less than a factor $e$.
+
+\paragraph{Same marginal decisions, different performance.} Take an initial real batch of $100$ and $20$ unmarked batches of $10^6$ draws with $\alpha=10^{-3}$ (so $d=1$, $c=999$). Mask each of the first $20$ releases with probability $1/20$ and let $K$ be the number of masks. Then $I_{20}=120+999K$ and $\E I_{20}=1119$ under any coupling. Independent decisions give $\Prb(K=0)=(19/20)^{20}=0.358486$, and $\E I_{20}\cdot\E(1/I_{20})=3.84548$; the least-load schedule gives $K=1$ always and the product equals one (Figure~\ref{fig:schedule}(b)).
+
+To compare actual losses rather than information, use a common binary rule: start from the initial empirical estimate and use only batches that follow masks, choosing a fair random atom for each mask; in a selected batch subtract $(1-\alpha)q_{i-1}(2)$ from each indicator of symbol $2$, add these corrected counts to the initial count, divide by $100+1000K$, clip to $[0,1]$. On the independent schedule the terminal squared risk at $p_2=1/2$ is at least $(19/20)^{20}/200=0.00179243$ from the no-mask event alone. With exactly one mask the worst-case terminal squared risk is at most $2(25+500)/1100^2=0.000867769$. So for this rule and $\alpha=10^{-3}$ independent masks have at least $2.06556$ times the worst risk of the coordinated schedule. The margin depends on $\alpha$: the same bounds give ratios at least $3.85591$ for $\alpha=1/500$ and $1.17323$ for $\alpha=1/2000$, while for $\alpha=1/5000$ the lower bound on the ratio is $0.645275$, which leaves the ordering undetermined; a lower bound below one does not show the reverse ordering. This comparison concerns one rule; it does not optimise over estimators or establish a universal factor.
+
+\paragraph{Reproduction.} The code (MIT licence) runs with Python 3.12 and, for two scripts, NumPy 2.3.5, SciPy 1.17.0 and matplotlib 3.10.7; \texttt{run\_all.sh} replays everything single-threaded in about 15 seconds. All checks are assertions and the scripts refuse to run under \texttt{python -O}.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \texttt{schedule.py} implements the least-load schedule with rational intervals and checks it against an equal-atom implementation on 36,864 prefixes, with 184,320 checks of the clipped-sum and minimum-load inequalities; it also computes the Jensen factors above.
+\item \texttt{binary.py} computes the bounds of the finite binary comparison and their sensitivity to $\alpha$ exactly.
+\item \texttt{replay\_lp.py} checks the mean and variance of the estimator increment \eqref{V} in 72 rational cases, solves the schedule linear programme, and certifies five small optima with exact primal and dual solutions. For three batches of sizes $1,4,16$, real fractions $1,1/2,1/4$ and targets $1/2,1/4,1/8$, with the last batch mixing the two earlier releases equally, the optimum is $137/79$ without metadata, $1481/883$ when metadata reveal which earlier release supplied a synthetic draw (same real fraction), and $9/7$ with perfect provenance. These are values of the schedule objective, not of the minimax risk; they illustrate that age metadata can help even when $\beta_i$ is unchanged.
+\item \texttt{rule\_of\_thumb.py} solves the equation of Proposition~\ref{rule} exactly and checks $F_t(1/S)=1$ at every stage for three designs; it writes the data of Figure~\ref{fig:rule}.
+\item \texttt{verify\_independent.py} re-implements the least-load schedule differently and checks $A_t+\min_u\Lambda_t(u)\ge\kappa T_t/3$ on 307 random feasible rational instances; simulates the released estimates of Section~\ref{sec:latest} for $k=3$ under the least-load schedule (the Monte Carlo risk never exceeded $1.99\,r_t$, against the bound $8r_t$); recomputes the numbers of this section; recomputes the constants of Theorem~\ref{general}; and re-verifies the five linear-programme certificates with separately written columns.
+\end{itemize}
+
+%======================================================================
+\section{Limitations}\label{sec:limits}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \emph{Known, fixed mechanism.} The mixing proportions, the metadata law and the batch sizes are known and deterministic, and the source distribution does not change. Real data pipelines rarely know the fraction of model-generated content exactly (Remark~\ref{rem:channel}).
+\item \emph{Categorical source.} The results concern distributions on finitely many categories, the simplest case in which minimax risks are explicit. They are not statements about neural networks, whose training introduces approximation and optimisation error.
+\item \emph{Masks are costly releases.} The achievability results use deliberately uninformative releases. Their cost is counted in the risk at the masked time, but a user of that release receives a useless answer; the guarantees concern bounded losses only.
+\item \emph{Constants.} The universal factors are explicit but large; finite examples (Section~\ref{sec:compute}) behave much better.
+\item \emph{Accumulation only.} The learner keeps all past data; replacement schemes are not treated.
+\item \emph{Asymptotic results.} Theorems~\ref{powers} and \ref{tower} and the path results are asymptotic; the iterated-logarithm construction uses blocks far beyond any practical horizon.
+\item \emph{Checking.} The proofs were checked internally and by an independent audit, not by external peer review or a proof assistant.
+\end{itemize}
+
+\section{Plain-English summary}\label{sec:plain}
+Imagine estimating how often each of several outcomes occurs, while each new batch of data is partly real and partly copied from your own earlier estimates. If you cannot tell copies from real data, a batch with a fraction $\alpha$ of real data is worth only about $\alpha$ times its real content, because the copies dilute it. If copies are labelled, the batch is worth its full real content. Kanabar and Gastpar noticed a trick: occasionally publish an obviously artificial estimate, so that the next round of copies is recognisable. This paper works out exactly how good the guarantees can be at every generation when such tricks are allowed. The answer is a simple inequality that caps the value of each trick at the precision being sought, and the tricks must be coordinated so that every possible run of the process benefits, not just a lucky few. Where copies come from all earlier estimates rather than just the latest, the tricks help much less; in a fully balanced mixture, learning is possible only extremely slowly, and every learner that works on average will, on a single long run, repeatedly go through stretches of near-maximal error. For practice, the message is to count each batch as worth about (fresh draws)$^2/$(batch size) when real and synthetic data cannot be told apart, and to value provenance labels accordingly.
+
+\section*{Acknowledgements and AI use}
+The research, code and text were produced with AI assistance and checked internally. No author of the cited works was contacted.
+
+%======================================================================
+\appendix
+\section{Longer proofs}\label{app:proofs}
+\noindent\textit{Reading guide.} Appendix~\ref{app:powers} proves Theorem~\ref{powers}: first constructions (upper bounds) for each growth regime, then the converse, which bounds the information that rare fully masked windows can add. Appendix~\ref{app:tower} proves Theorem~\ref{tower} in the same two steps. Both rely only on Theorem~\ref{general}: a policy is good if and only if some schedule has small mask probabilities and large information on almost every seed.
+
+\subsection{Proof of Theorem~\ref{powers}}\label{app:powers}
+\emph{Information under a window.} With $U_i$ the number of unmasked releases among the window $[i-v_i,i)$, \eqref{gain} gives $n_iw_i=n_i\alpha_i^2/(\alpha_i+(1-\alpha_i)U_i/v_i)$. If the window is entirely masked, $n_iw_i=f_i\asymp i^b$. If at least half of it is unmasked, then, since $\alpha_i\le1/2$ for large $i$, $n_iw_i\le 2n_i\alpha_i^2$. Masking never decreases information, so every schedule has $I_t\ge A_t-1$. Write $Q_t=\max(A_t,P_t)$; under \eqref{growth}, $A_t$ and $P_t$ are each a power of $t$ times a power of $\log t$, so $Q_j\asymp Q_N$ uniformly for $j\in[N/2,2N)$, and either one of $A_t,P_t$ eventually dominates the other by any fixed factor or they are of the same order.
+
+\emph{Choice of policy.} If $A_t\gtrsim P_t$, never mask: then $R_t\le3/(1+I_t)\le3/A_t$ by Theorem~\ref{general}(b). Otherwise use the schedules below, whose mask probabilities are $O(1/P_t)$ and whose information is $\gtrsim P_t$ on every seed; when the orders coincide either choice works.
+
+\emph{Upper bound, $b<-1$.} $P_t=1$ and there is nothing to prove.
+
+\emph{Upper bound, $-1<b\le2\eta-1$.} Put $\zeta=(1+b)/2\le\eta$. Use epochs $[N,2N)$, $N=2^l$. Partition each epoch into consecutive intervals of length $\ell_N=\lceil C'N^{1-\zeta}\rceil$ (and a remainder), with $C'$ large enough that $\ell_N\ge2\max_{i<2N+\ell_N}v_i+2$ for large $N$; this is possible because $1-\zeta\ge1-\eta=\gamma$ and $v_i\le C_vi^\gamma$. Using the seed, choose one full interval of the epoch uniformly at random and mask all its releases. Each release is masked with probability $O(\ell_N/N)=O(N^{-\zeta})$. In the latter half of the chosen interval, together with the next index, at least $\ell_N/2$ batches have entirely masked windows and gain $\asymp N^b$ each, so every seed gains $\gtrsim\ell_NN^b\asymp N^{1-\zeta+b}=N^\zeta$ in the epoch. At a time $t$ in epoch $E+1$, the completed epoch $E$ already gives every seed information $\gtrsim t^\zeta$, while the mask probability at $t$ is $O(t^{-\zeta})$.
+
+\emph{Upper bound, $b=-1$.} Use interval length $\lceil N/\sqrt l\rceil$ (still $\gg N^\gamma$). The mask probability is $O(1/\sqrt l)=O(1/\sqrt{\log t})$, and each epoch gives every seed $\gtrsim(N/\sqrt l)N^{-1}=l^{-1/2}$, so by epoch $E$ every seed has $\gtrsim\sum_{l\le E}l^{-1/2}\asymp\sqrt E$.
+
+\emph{Upper bound, $b>2\eta-1$.} Equivalently $b+\gamma>\eta$. Fix $\eta'\in(\eta/(b+\gamma),1)$ and choose $C'$ with $C'\ln(1/\eta')>2$. On the unit circle of seeds place, for epochs $l=1,2,\ldots$, consecutive arcs of lengths $\min(1,C'/l)$ end to end. Seeds in the arc of epoch $l$ mask one uniformly chosen full interval of length $\lceil C''N^\gamma\rceil$ of that epoch (independent auxiliary randomness), where $C''$ makes the interval at least twice the largest window plus two. The mask probability of a release in epoch $l$ is at most $(C'/l)\cdot O(N^{\gamma-1})=O(N^{-\eta}/l)=O(1/Q_N)$ since $Q_N\asymp N^\eta l$. The arcs of epochs $\lceil\eta'E\rceil\le l<E$ have total length at least $C'\ln(1/\eta')-o(1)>1$, so they cover the circle for large $E$: every seed is served in some epoch $l\ge\eta'E$ and gains $\gtrsim N^\gamma N^b=2^{l(b+\gamma)}\ge2^{\eta'(b+\gamma)E}$, which exceeds any constant multiple of $2^{\eta E}E\asymp Q_t$ for $t\in[2^E,2^{E+1})$ because $\eta'(b+\gamma)>\eta$. Theorem~\ref{general}(b) completes the upper bounds.
+
+\emph{Converse.} Suppose some policy had $R_t=o(1/Q_t)$. Take the schedule of Theorem~\ref{general}(a): $\Prb(B_j=1)\le4144R_j$, so $\epsilon_N:=\sup_{j\ge N/2}Q_j\Prb(B_j=1)\to0$, and $\E[Q_t/(1+I_t)]\le4144\,Q_tR_t\to0$, so $(1+I_t)/Q_t\to\infty$ in probability. Call index $i$ \emph{exceptional} if more than half of its window is masked, and let $Z_t$ be the sum of $f_i$ over exceptional $i\le t$. Then $1+I_t\le C+2A_t+Z_t$, where $C$ accounts for finitely many early indices. It suffices to show $Z_t/Q_t\to0$ in probability.
+
+For $i$ in epoch $[N,2N)$ with $N$ large, the window lies in $[N/2,2N)$. By Markov's inequality applied to the number of masks in the window, $\Prb(i\text{ exceptional})\le2\max_{j\in[N/2,2N)}\Prb(B_j=1)\le C\epsilon_N/Q_N$.
+
+\emph{Case $b=-1$ or $-1<b\le2\eta-1$.} Then $\E Z_t\le C\sum_{l\le E}\epsilon_{2^l}2^{l(1+b)}/Q_{2^l}+O(1)$, $E=\lfloor\log_2t\rfloor$. If $-1<b\le2\eta-1$, $Q_{2^l}\ge P_{2^l}\asymp2^{l\zeta}$ and the terms are $\epsilon_{2^l}2^{l\zeta}$; a geometric sum with vanishing weights is $o(2^{E\zeta})=o(Q_t)$. If $b=-1$, the terms are $\epsilon_{2^l}/\sqrt l$ and their sum is $o(\sqrt E)=o(Q_t)$. Markov's inequality gives $Z_t/Q_t\to0$ in probability.
+
+\emph{Case $b>2\eta-1$.} Group the indices of each epoch into $O(N^\eta)$ consecutive blocks of length at most $\lceil N^\gamma\rceil$. If any index of a block is exceptional, at least $c_vN^\gamma$ releases in a neighbourhood of length $O(N^\gamma)$ are masked; Markov's inequality bounds the probability of this block event by $C\epsilon_N/Q_N$, even though windows overlap. A block contributes at most $CN^{\gamma+b}$ to $Z_t$. By subadditivity of $x\mapsto\min(1,x)$,
+\[
+ \E\min(1,Z_t/Q_t)\le o(1)+\sum_{l=l_0}^{E}\frac{C\epsilon_{2^l}N^\eta}{Q_N}\min\Bigl\{1,\frac{C2^{l(b+\gamma)}}{Q_t}\Bigr\}
+ \le o(1)+\sum_{l=l_0}^{E}\frac{C\epsilon_{2^l}}{l}\min\{1,C2^{l(b+\gamma)-E\eta}\},
+\]
+using $N^\eta/Q_N\le C/l$ and $Q_t\ge2^{E\eta}$ (the bound drops the factor $E$ in $Q_t$, which only enlarges it). Terms with $l\le E\eta/[2(b+\gamma)]$ total at most $C2^{-E\eta/2}\log E\to0$. The remaining terms are at most $C\sup_{l>cE}\epsilon_{2^l}\sum_{cE<l\le E}1/l\to0$ with $c=\eta/[2(b+\gamma)]$. Hence $Z_t/Q_t\to0$ in probability, which contradicts $(1+I_t)/Q_t\to\infty$.
+
+\emph{Case $b<-1$.} Here $\sum_if_i<\infty$, so $I_\infty$ is bounded and $R_t$ cannot tend to zero; $Q_t\asymp1$.
+
+\subsection{Proof of Theorem~\ref{tower}}\label{app:tower}
+Under \eqref{balanced}, $\beta_i=\lambda_{ij}=1/(i+1)$, and with $U_i=\sum_{j<i}(1-B_j)$,
+\[
+ I_t=n\sum_{i=0}^t\frac{1}{(i+1)(1+U_i)} .
+\]
+Write $T=1/r_t$, $\mathfrak a=\mathfrak h(T)$ and $\mathfrak b=\mathfrak h(t)$, so $\Gamma_{\mathfrak a}\le T<\Gamma_{\mathfrak a+1}$.
+
+\emph{Necessity.} Suppose a policy has $R_t\le Cr_t$ for $t\ge t_0$, and that the sum in \eqref{window} tends to zero along a subsequence of times (on which $T\to\infty$). Take the schedule of Theorem~\ref{general}(a), so $\Prb(B_i=1)\le4144Cr_i$ and $\E[T/(1+I_t)]\le4144C$. Put $D_j=\Gamma_j^2$.
+\begin{enumerate}[label=(\roman*),itemsep=1pt]
+\item Information from indices $i\le\min(t,D_{\mathfrak a})$ is at most $n\sum_{i\le D_{\mathfrak a}}1/(i+1)\le n(1+2\ln\Gamma_{\mathfrak a})=o(T)$, since $\Gamma_{\mathfrak a}\le T$.
+\item For $j\ge\mathfrak a$ with $D_j<t$ (so $\Gamma_j\le\sqrt t$ and $j\le\mathfrak b$): if $U_{D_j}\ge D_j/2$ then, since $U_i$ is nondecreasing, the information from $D_j<i\le D_{j+1}$ is at most $(2n/D_j)(1+\ln(D_{j+1}/D_j))\le Cn/\Gamma_j$, because $\ln D_{j+1}=2\Gamma_j\ln2$. Summed over $j\ge\mathfrak a$ this is $O(n/\Gamma_{\mathfrak a})=o(1)$.
+\item If instead $U_{D_j}<D_j/2$, more than $D_j/2$ of the first $D_j$ releases are masked, hence more than $D_j/4$ of those in $[D_j/4,D_j)$. Since $D_j/4\ge\Gamma_j$ and $r$ is nonincreasing, the expected number of masks there is at most $4144C\,r_{\Gamma_j}\cdot3D_j/4$, and Markov's inequality bounds the probability of this exception by $3\cdot4144C\,r_{\Gamma_j}$.
+\end{enumerate}
+By the union bound, the probability of any exception with $\mathfrak a\le j\le\mathfrak b$ is at most $C'\sum_{j=\mathfrak a}^{\mathfrak b}r_{\Gamma_j}\to0$ along the subsequence. Off these exceptions $1+I_t=o(T)$, so $T/(1+I_t)\to\infty$ in probability along the subsequence, contradicting $\E[T/(1+I_t)]\le4144C$.
+
+\emph{Sufficiency.} Place arcs of lengths $\min(1,C_0r_{\Gamma_{j+2}})$, $j\ge0$, end to end on the seed circle. Seeds in arc $j$ mask every release with index in $[\Gamma_j,\Gamma_{j+2})$. A time $t$ lies in at most two such index blocks, and both have $\Gamma_{j+2}>t$, so its mask probability is at most $2C_0r_t$. By \eqref{window} there is $\delta>0$ with $\sum_{j=\mathfrak a}^{\mathfrak b}r_{\Gamma_j}\ge\delta$ for large $t$; the arcs with $\mathfrak a+1\le j\le\mathfrak b-2$ have total unscaled length $\sum_{j=\mathfrak a+3}^{\mathfrak b}r_{\Gamma_j}$, which omits three terms that tend to zero, so it is at least $\delta/2$ for large $t$. With $C_0=2/\delta$ these consecutive arcs cover the circle. A seed covered by arc $j$ with $\mathfrak a+1\le j\le\mathfrak b-2$ has $U_i\le\Gamma_j$ for $\Gamma_j<i\le\Gamma_{j+2}$, and $\Gamma_{j+2}\le\Gamma_{\mathfrak b}\le t$, so it has
+\[
+ I_t\ge\frac{n}{1+\Gamma_j}\sum_{i=\Gamma_j+1}^{\Gamma_{j+2}}\frac1{i+1}\ \ge\ \frac{n(\Gamma_{j+1}\ln2-\ln(\Gamma_j+2))}{1+\Gamma_j}\ \ge\ c\,\frac{\Gamma_{j+1}}{\Gamma_j}\ \ge\ c\,\frac{\Gamma_{\mathfrak a+2}}{\Gamma_{\mathfrak a+1}}\ \ge\ \Gamma_{\mathfrak a+1}>T
+\]
+for large $t$, because $\Gamma_{\mathfrak a+2}/\Gamma_{\mathfrak a+1}=2^{\Gamma_{\mathfrak a+1}}/\Gamma_{\mathfrak a+1}$ and $x\mapsto2^x/x^2$ is increasing for $x\ge4$. Theorem~\ref{general}(b) gives $R_t\le3(2C_0r_t+r_t)$.
+
+\emph{Examples.} For $r_t=1/(1+\mathfrak h(t))$, $\mathfrak a=\mathfrak h(1+\mathfrak b)=o(\mathfrak b)$ and $\sum_{j=\mathfrak a}^{\mathfrak b}1/(1+j)\to\infty$. For $r_t=(1+\mathfrak h(t))^{-1-\epsilon}$ the sum is at most the tail $\sum_{j\ge\mathfrak a}j^{-1-\epsilon}\to0$. Dividing $1/(1+\mathfrak h(t))$ by $\log(2+\mathfrak h(t))$ still passes, since $\sum_{j=\mathfrak a}^{\mathfrak b}1/(j\log j)\approx\log\log\mathfrak b-\log\log\mathfrak a\to\infty$ when $\mathfrak a=O(\log\mathfrak b)$.
+
+%======================================================================
+\begin{thebibliography}{99}\small
+\bibitem{kg1} M.~Kanabar and M.~Gastpar. Model non-collapse: minimax bounds for recursive discrete distribution estimation. \emph{IEEE Transactions on Information Theory}, 72(3):1817--1830, 2026. \url{https://doi.org/10.1109/TIT.2025.3649611}. Numbering of claims follows arXiv:2501.19273v4.
+\bibitem{kg2} M.~Kanabar and M.~Gastpar. Minimax bounds for watermarked and masked recursive discrete distribution estimation. arXiv:2608.31091v1, 31 August 2026. \url{https://doi.org/10.48550/arXiv.2608.31091}
+\bibitem{shumailov} I.~Shumailov, Z.~Shumaylov, Y.~Zhao, N.~Papernot, R.~Anderson and Y.~Gal. AI models collapse when trained on recursively generated data. \emph{Nature}, 631:755--759, 2024. \url{https://doi.org/10.1038/s41586-024-07566-y}
+\bibitem{mad} S.~Alemohammad, J.~Casco-Rodriguez, L.~Luzi, A.~I.~Humayun, H.~Babaei, D.~LeJeune, A.~Siahkoohi and R.~G.~Baraniuk. Self-consuming generative models go MAD. \emph{International Conference on Learning Representations}, 2024. \url{https://doi.org/10.48550/arXiv.2307.01850}
+\bibitem{bertrand} Q.~Bertrand, A.~J.~Bose, A.~Duplessis, M.~Jiralerspong and G.~Gidel. On the stability of iterative retraining of generative models on their own data. \emph{International Conference on Learning Representations}, 2024. \url{https://doi.org/10.48550/arXiv.2310.00429}
+\bibitem{dohmatob} E.~Dohmatob, Y.~Feng and J.~Kempe. Model collapse demystified: the case of regression. \emph{Advances in Neural Information Processing Systems}, 2024. \url{https://doi.org/10.48550/arXiv.2402.07712}
+\bibitem{gerstgrasser} M.~Gerstgrasser, R.~Schaeffer, A.~Dey, R.~Rafailov, H.~Sleight, J.~Hughes, T.~Korbak, R.~Agrawal, D.~Pai, A.~Gromov, D.~A.~Roberts, D.~Yang, D.~L.~Donoho and S.~Koyejo. Is model collapse inevitable? Breaking the curse of recursion by accumulating real and synthetic data. \emph{Conference on Language Modeling}, 2024. \url{https://doi.org/10.48550/arXiv.2404.01413}
+\bibitem{fu} S.~Fu, S.~Zhang, Y.~Wang, X.~Tian and D.~Tao. Towards theoretical understandings of self-consuming generative models. \emph{Proceedings of the 41st International Conference on Machine Learning}, PMLR 235:14228--14255, 2024. \url{https://doi.org/10.48550/arXiv.2402.11778}
+\bibitem{sed} M.~E.~A.~Seddik, S.-W.~Chen, S.~Hayou, P.~Youssef and M.~Debbah. How bad is training on synthetic data? A statistical analysis of language model collapse. \emph{Conference on Language Modeling}, 2024. \url{https://doi.org/10.48550/arXiv.2404.05090} (page numbers refer to version 1).
+\bibitem{pr2012} G.~Puccetti and L.~R\"uschendorf. Computation of sharp bounds on the distribution of a function of dependent risks. \emph{Journal of Computational and Applied Mathematics}, 236(7):1833--1840, 2012. \url{https://doi.org/10.1016/j.cam.2011.10.015}
+\bibitem{rearrange} C.~Bernard, O.~Bondarenko and S.~Vanduffel. Rearrangement algorithm and maximum entropy. \emph{Annals of Operations Research}, 261:107--134, 2018. \url{https://doi.org/10.1007/s10479-017-2612-2}
+\end{thebibliography}
+\end{document}

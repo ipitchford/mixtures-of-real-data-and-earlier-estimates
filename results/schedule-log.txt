@@ -1,0 +1,47 @@
+Latest-release scheduler. All tests use rational arithmetic.
+Exhaustive grid of 4096 three-step input sequences
+Bonuses in {0, 1/3, 1, 20}, preceding targets in {0, 1/8, 1/3, 1}
+kappa in {1, 1/2, 2/3}, T in {1/7, 1, 5, 20, 100}
+The zero target exercises the zero-budget boundary.
+PASS 36864 prefixes including partition and mean load invariants
+PASS 149952 equal-atom comparisons of loads and histories
+PASS 73728 marginal probability checks
+PASS 184320 pairs of clipped-sum and minimum-load inequalities
+PASS separate 40-step stress case with rational bonuses and T up to 10^9
+
+Illustration of the identity only. No observations were fitted.
+n0=100, 20 equal subsequent batches, n=1000000, alpha=1/1000, no marks
+d=1, c=999, each preceding mask probability=1/20
+All 1048576 independent mask paths grouped by number of masks.
+Independent probability of no mask = 37589973457545958193355601/104857600000000000000000000 = 0.3584859224
+Least-load scheduling gives exactly one mask for every seed.
+Denominator D = 120 + 999 times mask count (regularising unit=0)
+Both E[D] = 1119. Least-load E[1/D] = 1/1119. Jensen factor = 1.
+Independent E[1/D] = 11049096868360080190083720048263041246263215251699834985488911712475997516803651/3215186017178870765606952309799070830203783657487190993141760000000000000000000000
+Independent E[1/D] rounded = 0.00343653425
+Independent Jensen factor E[D] E[1/D] rounded = 3.845481826
+Denominator D = 121 + 999 times mask count (regularising unit=1)
+Both E[D] = 1120. Least-load E[1/D] = 1/1120. Jensen factor = 1.
+Independent E[1/D] = 425657162516996656647435739390798599185956873503165489433757045902257229759186606240392181/124771445777839026601715320487363917956360524544771916080181735142824345600000000000000000000
+Independent E[1/D] rounded = 0.003411494993
+Independent Jensen factor E[D] E[1/D] rounded = 3.820874392
+The factors compare reciprocal-information expressions, not measured errors.
+Extreme-parameter numerical stress test follows.
+
+Illustration of the identity only. No observations were fitted.
+n0=1, 20 equal subsequent batches, n=1000000000000, alpha=1/1000000, no marks
+d=1, c=999999, each preceding mask probability=1/20
+All 1048576 independent mask paths grouped by number of masks.
+Independent probability of no mask = 37589973457545958193355601/104857600000000000000000000 = 0.3584859224
+Least-load scheduling gives exactly one mask for every seed.
+Denominator D = 21 + 999999 times mask count (regularising unit=0)
+Both E[D] = 1000020. Least-load E[1/D] = 1/1000020. Jensen factor = 1.
+Independent E[1/D] = 126773630683080224495416042347714597557703769089290176355887780754070016264058041451558760061678563321859714242128568967314683/7426146534744249502338824690996528621212325927850220610568768769827027912265358438742736157649456750447820800000000000000000000
+Independent E[1/D] rounded = 0.01707125359
+Independent Jensen factor E[D] E[1/D] rounded = 17071.59501
+Denominator D = 22 + 999999 times mask count (regularising unit=1)
+Both E[D] = 1000021. Least-load E[1/D] = 1/1000021. Jensen factor = 1.
+Independent E[1/D] = 233542904595030829298348653662561545500901915623496374822330992327607150221747591659718323800953879564061193935246972828416362145637/14331909249659865942673419719572951399508157235901891409218919801762030273806246838309528578131220996280039138918400000000000000000000
+Independent E[1/D] rounded = 0.01629531003
+Independent Jensen factor E[D] E[1/D] rounded = 16295.65223
+The factors compare reciprocal-information expressions, not measured errors.

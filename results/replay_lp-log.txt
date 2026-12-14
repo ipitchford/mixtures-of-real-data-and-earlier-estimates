@@ -1,0 +1,30 @@
+Exact checks of the estimator increment V (mean and variance), masked releases equal to vertex 1
+bits    gain     E[conditional trace]    total trace
+00 5/48 32017/497664 11279/165888
+01 1/6 1309/7776 119/648
+10 3/16 11209/55296 3895/18432
+11 1/4 265/864 31/96
+72 rational estimator-increment cases passed
+LP certificates, bits in chronological order including final zero
+H=1, blind
+  exact value 9/7   dual ['1/7', '6/7']
+  primal {'00': '6/7', '10': '1/7'}
+H=2, pooled
+  exact value 137/79   dual ['17/79', '6/79', '56/79']
+  primal {'000': '50/79', '100': '56/237', '110': '31/237'}
+H=2, age only, fixed beta
+  exact value 1481/883   dual ['233/883', '78/883', '572/883']
+  primal {'000': '2899/5298', '010': '605/5298', '100': '299/883'}
+H=2, age and changing beta
+  exact value 503/327   dual ['71/327', '6/109', '238/327']
+  primal {'000': '2579/3924', '010': '289/3924', '100': '88/327'}
+H=2, oracle
+  exact value 9/7   dual ['1/7', '6/7', '0']
+  primal {'000': '6/7', '100': '1/7'}
+Uniform replay, n_t=4^t, alpha_t=2^(-t), r_t=(t+2)^(-2)
+H     path LP       flow LP       ratio     nodes   edges
+ 4      4.51963      5.22818     1.1568      27      41
+ 8      6.06007      7.30744     1.2058     184     307
+10      6.98785      8.21195     1.1752     426     737
+24            -      14.4828          -    9343   17644
+All checks passed. Flow values and larger path LPs use floating point.

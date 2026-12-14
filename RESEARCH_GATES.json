@@ -1,0 +1,218 @@
+{
+ "schemaVersion": "1.0",
+ "provenance": "Compiled 14 December 2026 for 0.1.0-candidate from the dated targeted search of 13 December 2026, the internal review record and Sections 1.5, 1.6, 10 and 11 of the paper. It records scrutiny performed, not a priority claim.",
+ "contributionMap": [
+  {
+   "claim": "Latest-release model: a sequence of risk targets is attainable by one policy at every generation if and only if the capped scalar criterion F_t(r) holds, with constants 1/2048 (converse) and 8/kappa (attainment)",
+   "unit": "statement",
+   "paperLocation": "Theorem 1, Sections 2.1 and 3",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "recursive discrete distribution estimation bounds masks arXiv December 2026 adaptive correlated Bernoulli least loaded scheduling risk profile; closing Jensen gap masks recursive estimation synthetic data collapse minimax distribution Kanabar subsequent feedback release sample paths watermarked"
+    }
+   ],
+   "closestPriorWork": "Kanabar and Gastpar, arXiv:2608.31091 (masking, the expected reciprocal upper expression and the conjecture in Section IV-B2)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "the model, the watermark information formula and masking with dependent decisions are credited to Kanabar and Gastpar; no equivalent all-prefix criterion was found in the inspected sources; no priority claim"
+  },
+  {
+   "claim": "Least-load schedule: give the next mask to the seeds with the least accumulated capped bonus, guaranteeing A_t + min load >= kappa T_t/3 at every prefix",
+   "unit": "method",
+   "paperLocation": "Section 3.2, Lemma 6, Figure 1",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "weighted sum Bernoulli fixed marginals coupling minimum variance joint mixability dependent rounding weighted constraint scheduling prefix balancing greedy rearrangement algorithm comonotonic"
+    }
+   ],
+   "closestPriorWork": "rearrangement algorithm (Puccetti and Rueschendorf 2012; Bernard, Bondarenko and Vanduffel 2018), which orders one variable against the sum of the others",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the ordering idea is credited; the contribution is the guarantee at every prefix for arbitrarily large bonuses"
+  },
+  {
+   "claim": "General known mixtures: every policy yields a random mask schedule with comparable risks and conversely (constants 4144 squared, 224 total variation, 3)",
+   "unit": "statement",
+   "paperLocation": "Theorem 2, Section 4, Lemma 7",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "adaptive expected reciprocal lower bound sample size sequential estimation inverse Fisher posterior variance Bayesian stopped sample size adaptive inverse information; masked minimax sample path Jensen gap adaptive lower bound clipped conditional information dependent rounding scheduling"
+    }
+   ],
+   "closestPriorWork": "Kanabar and Gastpar, arXiv:2608.31091, Section III-B and Theorem 3 (upper bound for dependent masks)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "the stopped-experiment argument uses standard Hellinger and Fisher-information tools; no matching two-way reduction located"
+  },
+  {
+   "claim": "For a fixed schedule the terminal minimax risk with suitable fixed earlier rules equals the expected reciprocal information up to universal factors",
+   "unit": "statement",
+   "paperLocation": "Theorem 3, Section 5",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "Kanabar Fisher synthetic recursive minimax rates model collapse adaptive estimation strong consistency feedback training weighted mixed sample; 2608.31091 Kanabar masked recursive distribution estimation conjecture Jensen gap"
+    }
+   ],
+   "closestPriorWork": "Kanabar and Gastpar (the expected reciprocal upper expression and fixed earlier estimators, arXiv:2501.19273v4 Definition 2)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the upper expression is theirs; the matching lower bound for fixed schedules was not found in the inspected sources"
+  },
+  {
+   "claim": "Sharp simultaneous rates for moving windows (exponent 3/4 in Claim 2 of Kanabar and Gastpar), uniform replay criterion, baseline and exponent 5/8",
+   "unit": "statement",
+   "paperLocation": "Theorems 8 and 9, Proposition 10, Corollary 11, Section 6, Appendix A.1",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "synthetic data training minimax recursive generation all previous data model collapse distribution estimation masks; model collapse self-consuming training loop error accumulation all generations synthetic data minimax uniform model collapse replay growing corpus"
+    }
+   ],
+   "closestPriorWork": "Kanabar and Gastpar, arXiv:2501.19273v4, Claims 1-2 and Proposition 3 (the slower upper power and the faster conditional lower power)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the exponents in the example are from their bounds; attainability at every generation and the uniform-replay criterion are the additions"
+  },
+  {
+   "claim": "Balanced historical mixture: exact iterated-logarithm test; along single runs every rule consistent in probability has running average error with limit set [0, 1/2]; almost-sure consistency criterion",
+   "unit": "statement",
+   "paperLocation": "Theorems 12, 14 and 16, Corollary 15, Sections 7.1 and 9, Appendix A.2",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "balanced data cycle Fu generative alpha models uniform all previous distributions; model collapse almost surely synthetic data generations consistency statistical discrete distributions time averages 2026 convergence; balanced data cycle minimax recursive model collapse log-star iterated logarithm degeneration previous models generations"
+    }
+   ],
+   "closestPriorWork": "Fu et al. 2024 (balanced data cycles, Section 3.1); Seddik et al. 2024 (randomly sampled earlier models, pp. 10-11)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "the mixing mechanism is from Fu et al. and Seddik et al.; their learners and criteria differ; no priority claim"
+  },
+  {
+   "claim": "Effective-sample-size rule of thumb S_t: unlabelled batch worth about f^2/n, labelled about f; upper bound at every generation, lower bound conditional on earlier risks following the same profile",
+   "unit": "statement",
+   "paperLocation": "Proposition 13, Section 8, Figure 3",
+   "searches": [
+    {
+     "date": "2026-12-13",
+     "corpus": "general web indexes, arXiv metadata, indexed full-text literature search, primary PDFs and HTML (dated search record of 13 December 2026)",
+     "query": "recursive discrete distribution estimation bounds masks arXiv December 2026 adaptive correlated Bernoulli least loaded scheduling risk profile; Kanabar Fisher synthetic recursive minimax rates model collapse adaptive estimation strong consistency feedback training weighted mixed sample"
+    }
+   ],
+   "closestPriorWork": "Kanabar and Gastpar, arXiv:2608.31091, Theorems 1-2 (effective sample size n alpha^2 (1 + chi^2) per batch, which gives f^2/n without labels and f with perfect labels)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "a direct corollary of Theorem 1, added after the 13 December search and covered by the Theorem 1 queries; the per-batch values without and with labels follow from the cited formula; presented as a rule of thumb, not a guarantee for neural generators"
+  }
+ ],
+ "sourcesReadInFull": [
+  {
+   "citation": "M. Kanabar and M. Gastpar, Minimax bounds for watermarked and masked recursive discrete distribution estimation, arXiv:2608.31091v1 (2026)",
+   "usedFor": "the model, watermark formula, masking device, equations (10) and (12), the conjecture of Section IV-B2",
+   "readWhat": "Sections II-IV, equations (1)-(12), especially III-B and IV-B2 to IV-B4",
+   "evidenceLocator": "https://doi.org/10.48550/arXiv.2608.31091",
+   "date": "2026-12-13"
+  },
+  {
+   "citation": "M. Kanabar and M. Gastpar, Model non-collapse: minimax bounds for recursive discrete distribution estimation, IEEE Trans. Inf. Theory 72(3) (2026); arXiv:2501.19273v4",
+   "usedFor": "Definition 2, Claims 1 and 2, Proposition 3 and the exponents of the example",
+   "readWhat": "arXiv v4: Definition 2, discussion at p. 7, Claims 1-2, Proposition 3",
+   "evidenceLocator": "https://doi.org/10.1109/TIT.2025.3649611",
+   "date": "2026-12-13"
+  },
+  {
+   "citation": "S. Fu, S. Zhang, Y. Wang, X. Tian and D. Tao, Towards theoretical understandings of self-consuming generative models, ICML 2024",
+   "usedFor": "balanced and weighted historical data cycles",
+   "readWhat": "Section 3.1",
+   "evidenceLocator": "https://doi.org/10.48550/arXiv.2402.11778",
+   "date": "2026-12-13"
+  },
+  {
+   "citation": "M. E. A. Seddik, S.-W. Chen, S. Hayou, P. Youssef and M. Debbah, How bad is training on synthetic data?, COLM 2024",
+   "usedFor": "the categorical experiment drawing from all earlier models",
+   "readWhat": "version 1, pp. 10-11 and Figure 6",
+   "evidenceLocator": "https://doi.org/10.48550/arXiv.2404.05090",
+   "date": "2026-12-13"
+  },
+  {
+   "citation": "C. Bernard, O. Bondarenko and S. Vanduffel, Rearrangement algorithm and maximum entropy, Ann. Oper. Res. 261 (2018)",
+   "usedFor": "the ordering step behind the least-load schedule",
+   "readWhat": "the rearrangement step ordering a column against the sum of the others",
+   "evidenceLocator": "https://doi.org/10.1007/s10479-017-2612-2",
+   "date": "2026-12-13"
+  }
+ ],
+ "limitationTriage": [
+  {
+   "limitation": "Constants are explicit but large and not optimised",
+   "closingQuestion": "Can the universal factors be reduced to practical sizes?",
+   "triedOrSearched": "constants recomputed (verify_independent.py); finite examples behave much better (Monte Carlo risk at most 1.99 r_t against the bound 8 r_t)",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "stated in Remark 4 and Section 11; outside the claimed order-level characterisation"
+  },
+  {
+   "limitation": "Known mixing proportions and metadata law are required; a misspecified real fraction gives a non-vanishing bias",
+   "closingQuestion": "Can the channel be estimated jointly with the source?",
+   "triedOrSearched": "Remark 5 shows an unknown beta is confounded with p and computes the bias (1 - alpha/alpha-hat)(e_1 - p)",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "a different estimation problem; stated in Sections 1.5 and 11"
+  },
+  {
+   "limitation": "Fixed categorical source, deterministic batch sizes, accumulation only, bounded losses; no empirical claim about neural models",
+   "closingQuestion": "Do the criteria extend to continuous families, replacement schemes or log-loss?",
+   "triedOrSearched": "scope stated in Sections 1.5 and 11; point masses have infinite log-loss risk",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "outside the model of the paper"
+  },
+  {
+   "limitation": "Section 10 finite comparison: at alpha = 1/5000 the ratio lower bound 0.645275 leaves the ordering undetermined; the comparison concerns one rule",
+   "closingQuestion": "Is there an estimator-free finite separation?",
+   "triedOrSearched": "exact rational bounds at four values of alpha (binary.py, verify_independent.py)",
+   "estimatedCost": "days",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "illustrative example only; the caveat is stated in the text"
+  },
+  {
+   "limitation": "Proposition 13(b) lower bound is conditional on earlier risks following the same profile",
+   "closingQuestion": "Is there an unconditional lower bound for the rule of thumb?",
+   "triedOrSearched": "second-round adversarial audit of Proposition 13; the text explains why policies with large early risk or a single very large bonus can do better late",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "an unconditional version is false in general (masking every release), as stated after the proposition"
+  },
+  {
+   "limitation": "Theorems 8 and 12 and the path results are asymptotic with long proofs; nothing is formalised",
+   "closingQuestion": "Can the long proofs be formalised or checked by a specialist?",
+   "triedOrSearched": "full proofs in Appendix A, one independent adversarial audit per group of claims",
+   "estimatedCost": "weeks",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "beyond the scope of this release; recorded in Sections 1.7 and 11"
+  }
+ ],
+ "extensionScout": {
+  "by": "internal AI-assisted review (five-perspective review and adversarial proof audit) and the research lead",
+  "date": "2026-12-14",
+  "proposals": [
+   "state every constant explicitly",
+   "a practitioner rule of thumb for fresh data per generation, with a figure",
+   "whether known provenance is essential"
+  ],
+  "actions": [
+   "explicit constants in Theorems 1-3 and Remark 4",
+   "Proposition 13, Section 8 and Figure 3 with rule_of_thumb.py",
+   "Remark 5 on the mixing channel and the misspecification bias"
+  ]
+ }
+}

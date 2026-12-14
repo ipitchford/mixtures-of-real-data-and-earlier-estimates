@@ -1,0 +1,9 @@
+CC0 1.0 Universal (public domain dedication)
+
+To the extent possible under law, the author (Anonymous) has waived all copyright and related or
+neighbouring rights to the text of this work: the manuscript (manuscript.tex, manuscript.pdf), README.md,
+AI_INDEX.md, the output files in results/ and the figures in figures/. The full legal code of the
+dedication is at https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The code in code/ is released separately under the MIT licence (LICENSE-MIT.txt). Works cited in the
+manuscript keep their own licences; no third-party text, figure or code is included in this folder.

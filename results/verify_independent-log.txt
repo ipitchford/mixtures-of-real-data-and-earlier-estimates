@@ -1,0 +1,23 @@
+1. Least-load schedule, independent implementation, rational inputs
+   PASS 307 random feasible instances: A_t + min load >= kappa T_t/3 at every prefix
+2. Simulation of released estimates, latest release, k=3, no labels
+   p=[0.333, 0.333, 0.333]: max_t MC risk / r_t = 1.99 (bound 8); mask marginals max 0.666
+   p=[0.6, 0.3, 0.1]: max_t MC risk / r_t = 1.62 (bound 8); mask marginals max 0.666
+   p=[0.05, 0.05, 0.9]: max_t MC risk / r_t = 1.1 (bound 8); mask marginals max 0.666
+   targets r_t = 1/S_t: first 0.3333, last 0.03694; no-mask baseline 1/A_t last 0.09091
+3. Section 9 numbers recomputed
+   P(K=0) = 0.358486; E I_20 = 1119; Jensen factor = 3.845482
+   alpha=1/1000: independent lower 0.00179243, single-mask upper 0.000867769, ratio lower bound 2.06556
+   alpha=1/500: independent lower 0.00179243, single-mask upper 0.000464853, ratio lower bound 3.85591
+   alpha=1/2000: independent lower 0.00179243, single-mask upper 0.00152778, ratio lower bound 1.17323
+   alpha=1/5000: independent lower 0.00179243, single-mask upper 0.00277778, ratio lower bound 0.645275
+4. Theorem 2 converse constants (numerical minimisation)
+   tail constants: squared 9.9058 (closed form 3*6^(2/3) = 9.9058), TV 9.798 (4*sqrt 6 = 9.798)
+   E phi / R: squared 3888.1 (3888), TV 192 (192); with mask marginals: 4144.1 and 224
+5. LP certificates from replay-log.txt, independent columns
+  blind H=1: primal max = dual min = 9/7
+  pooled H=2: primal max = dual min = 137/79
+  age only H=2: primal max = dual min = 1481/883
+  age and changing beta H=2: primal max = dual min = 503/327
+  oracle H=2: primal max = dual min = 9/7
+All independent checks passed.

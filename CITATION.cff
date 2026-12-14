@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using these metadata."
+type: software
+title: "Learning from mixtures of real data and earlier estimates: which accuracy guarantees are possible when each generation trains on data partly produced by earlier models?"
+abstract: "Unrefereed research candidate. A learner estimates an unknown categorical distribution in generations; later batches mix fresh draws with synthetic draws from earlier published estimates in known proportions (the model of Kanabar and Gastpar). Up to explicit universal constants, the paper characterises every sequence of worst-case risks that one policy can meet at all generations. With synthetic draws from the latest estimate, a capped scalar inequality at each time is necessary and sufficient (Theorem 1, constants 1/2048 and 8/kappa), attained by a least-load mask schedule; for arbitrary known mixtures every policy converts into a random mask schedule with comparable risks and conversely (Theorem 2). Consequences cover rates (exponents 3/4 and 5/8 in an example of Kanabar and Gastpar), uniform and balanced historical mixtures, and single runs. A rule of thumb (Proposition 13): without provenance labels a batch with f fresh draws among n is worth about f^2/n observations, with labels about f. Known mixing proportions and a fixed categorical source are assumed; no empirical claim about neural models. AI-assisted; internally checked; not peer reviewed; not formalised."
+authors:
+  - name: "Anonymous"
+version: "0.1.0-candidate"
+date-released: "2026-12-14"
+doi: "10.5281/zenodo.25213559"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25213559"
+    description: "This version"
+  - type: doi
+    value: "10.5281/zenodo.25213558"
+    description: "All versions (concept DOI)"
+repository-code: "https://github.com/ipitchford/mixtures-of-real-data-and-earlier-estimates"
+url: "https://evidencepress.org/releases/mixtures-of-real-data-and-earlier-estimates/"
+license:
+  - CC0-1.0
+  - MIT
+keywords:
+  - "model collapse"
+  - "synthetic data"
+  - "recursive training"
+  - "minimax estimation"
+  - "discrete distribution estimation"
+  - "provenance"
+  - "watermarking"
+  - "masking"
+  - "effective sample size"
+  - "information theory"
+preferred-citation:
+  type: article
+  title: "Learning from mixtures of real data and earlier estimates: which accuracy guarantees are possible when each generation trains on data partly produced by earlier models?"
+  authors:
+    - name: "Anonymous"
+  year: 2026
+  doi: "10.5281/zenodo.25213559"
+  url: "https://doi.org/10.5281/zenodo.25213559"
+  status: preprint

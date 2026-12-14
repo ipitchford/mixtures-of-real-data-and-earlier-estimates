@@ -1,0 +1,21 @@
+Rule of thumb for the latest-release model, squared loss, no labels.
+constant, Section 9 example (n0=100, n=10^6, alpha=1/1000, t=20)
+  exact F_t(1/S) = 1 at all 21 stages; float solver agrees
+  final S_t = 145.2, unlabelled A_t = 121.0, labelled = 20101.0
+growing batches (n_i=4^i, alpha_i=2^-i, t=12)
+  exact F_t(1/S) = 1 at all 13 stages; float solver agrees
+  final S_t = 33.8941, unlabelled A_t = 14.0, labelled = 8192.0
+tiny fresh fraction (n0=1, n=10^4, alpha=1/100, t=25)
+  exact F_t(1/S) = 1 at all 26 stages; float solver agrees
+  final S_t = 130.022, unlabelled A_t = 27.0, labelled = 2502.0
+PASS constant-design shortcut agrees with the general solver
+Panel a design n0=100, n=1000000, alpha=0.001: at t=20 S=145.2, A=121.0, labelled=20101.0
+  at t=10000 S=12707.5, A=10101.0, labelled=10000100.0
+Panel b, information 10^4 by generation 10: fresh fraction needed masks=0.03126, unlabelled=0.03146, labelled=0.0009899
+Panel b, information 10^4 by generation 100: fresh fraction needed masks=0.009692, unlabelled=0.009949, labelled=9.899e-05
+Panel b, information 10^4 by generation 1000: fresh fraction needed masks=0.002938, unlabelled=0.003146, labelled=9.899e-06
+Panel b, information 10^4 by generation 10000: fresh fraction needed masks=0.0008541, unlabelled=0.0009949, labelled=9.899e-07
+Panel b: for this design the information was nondecreasing in the fresh
+fraction along a 400-point grid at every plotted generation (asserted).
+Non-monotone example n0=1, n=10^12, t=10: S_10 at fractions 1e-9, 1e-8, 1e-6 = 1001.05, 2044.42, 132.0
+Wrote results/rule_of_thumb.csv

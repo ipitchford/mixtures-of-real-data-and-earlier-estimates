@@ -1,0 +1,75 @@
+name: verify
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Checksums of every shipped file
+        shell: bash
+        run: sha256sum -c --quiet SHA256SUMS
+      - name: Replay with assertions enabled (code/run_all.sh, single-threaded)
+        shell: bash
+        run: |
+          unset PYTHONOPTIMIZE
+          mkdir "$RUNNER_TEMP/recorded"
+          cp results/* "$RUNNER_TEMP/recorded/"
+          (cd code && sh run_all.sh)
+          for f in figures/fig1-schedule.pdf figures/fig2-exponents.pdf figures/fig3-rule-of-thumb.pdf; do test -s "$f"; done
+      - name: Compare regenerated results (exact, or numeric fields within one unit in the last printed digit; no timing lines)
+        shell: bash
+        run: |
+          uv run --no-project --python 3.12 python3 -I -B - "$RUNNER_TEMP/recorded" results <<'PY'
+          import re, sys
+          from decimal import Decimal
+          from pathlib import Path
+          rec, new = Path(sys.argv[1]), Path(sys.argv[2])
+          NUM = re.compile(r'[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?')
+          def close(a, b):
+              x, y = Decimal(a), Decimal(b)
+              ulp = Decimal(1).scaleb(Decimal(b).as_tuple().exponent)
+              return abs(x - y) <= ulp
+          names = sorted(p.name for p in rec.iterdir())
+          if names != sorted(p.name for p in new.iterdir()): sys.exit('file set differs')
+          exact = tol = 0
+          for n in names:
+              a, b = (new / n).read_text().splitlines(), (rec / n).read_text().splitlines()
+              if len(a) != len(b): sys.exit(f'{n}: line count differs')
+              for i, (x, y) in enumerate(zip(a, b)):
+                  if x == y: exact += 1; continue
+                  if NUM.sub('#', x) != NUM.sub('#', y) or not all(close(u, v) for u, v in zip(NUM.findall(x), NUM.findall(y))):
+                      sys.exit(f'{n}:{i + 1}: {x!r} != {y!r}')
+                  tol += 1
+          print(f'{len(names)} files: {exact} lines identical, {tol} lines equal within one unit in the last printed digit')
+          PY
+      - name: Negative controls (python -O refused; tightened checks rejected)
+        shell: bash
+        run: |
+          unset PYTHONOPTIMIZE
+          N="$RUNNER_TEMP/neg"; mkdir "$N"
+          PY="uv run --no-project --python 3.12 --with numpy==2.3.5 --with scipy==1.17.0 --with matplotlib==3.10.7 python3 -I -B"
+          for s in schedule binary replay_lp rule_of_thumb verify_independent; do
+            (cd code && ! $PY -O $s.py > "$N/opt-$s.out" 2>&1)
+            grep -q 'Run without -O' "$N/opt-$s.out"
+          done
+          cp -R code "$N/count"; cp -R code "$N/ratio"
+          perl -pi -e 's/assert EI == 1119 and/assert EI == 1118 and/' "$N/count/verify_independent.py"
+          ! cmp -s code/verify_independent.py "$N/count/verify_independent.py"
+          (cd "$N/count" && ! $PY verify_independent.py > "$N/count.out" 2>&1)
+          grep -q AssertionError "$N/count.out"
+          perl -pi -e 's/^        assert ratio <= 8, ratio$/        assert ratio <= 1.5, ratio/' "$N/ratio/verify_independent.py"
+          ! cmp -s code/verify_independent.py "$N/ratio/verify_independent.py"
+          (cd "$N/ratio" && ! $PY verify_independent.py > "$N/ratio.out" 2>&1)
+          grep -q AssertionError "$N/ratio.out"
+          echo "negative controls fired"
